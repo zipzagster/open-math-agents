@@ -84,6 +84,31 @@ for item in "$bad" "$retry" "$legacy" "$wrong_batch" "$unknown"; do expect "$ite
 [[ $(checkpoint) == "$batch" ]]
 echo 'Passed merger queue selection, fallback and checkpoint checks.'
 
+# A standalone trial coalesces only concurrent green reviews for the same
+# revision. Expiry or a failed worker restores ordinary dispatch of the backup.
+(
+  ROOT=$(mktemp -d); trap 'rm -rf -- "$ROOT"' EXIT
+  mkdir -p "$ROOT/base/.github"
+  control="$ROOT/base/.github/merger-coalesce-reviews"
+  OMA_ORDER_MODE=off; NOW=1900000000
+  review_coalescing_mode; [[ $COALESCE_REVIEWS == 0 ]]
+  echo 'use 1900000030 extra' > "$control"
+  review_coalescing_mode; [[ $COALESCE_REVIEWS == 0 ]]
+  echo 'use 1900000030' > "$control"
+  review_coalescing_mode; [[ $COALESCE_REVIEWS == 1 ]]
+  QL=("$check" "$batch" "$bad" "$other"); QI=0; SLOT_HEADS=()
+  expect "$check" "10.$SHA_A"; SLOT_HEADS[1]=$PICKED_HEAD
+  expect "$bad" ""; expect "$other" "11.$SHA_A"
+  [[ $(checkpoint) == "$batch" ]]
+  if pick_merger_row; then exit 1; fi
+  unset 'SLOT_HEADS[1]'
+  expect "$batch" "10.$SHA_A"
+  NOW=1900000030
+  review_coalescing_mode; [[ $COALESCE_REVIEWS == 0 ]]
+  QL=("$batch"); QI=0; SLOT_HEADS=("10.$SHA_A")
+  expect "$batch" ""
+)
+
 # A diagnosed negative remains byte-for-byte checkpointable. Only an
 # independent terminal receipt for that PR and full SHA releases its old run.
 (
@@ -203,4 +228,43 @@ echo 'Passed merger queue selection, fallback and checkpoint checks.'
   (set +e; OMA_COMMENT_EVERY=99999999999 verdict b7-restored "$SHA_A" 3 url 0 1 failure 'batch #7' batch)
   grep -q 'pulls/7/files' api-calls
   grep -q 'invalid proof' work_1/reason.txt
+
+  # A 503 during a classic review previously created an exact-head receipt.
+  # The worker should retain the run and finish through the ordinary path later.
+  rm "done/pr.7.$SHA_A"
+  cp -R batch/b7-example batch/b7-retry
+  gh() {
+    case "$*" in
+      'api repos/fixture/repository/pulls/7')
+        if [[ -e "$ROOT/transient" ]]; then echo 'gh: HTTP 503' >&2; return 1; fi
+        cat "$ROOT/pr.json"
+        ;;
+      'api repos/fixture/repository/pulls/7/files') echo '[{"filename":"proofs/example.lean","status":"added"}]' ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f gh
+  : > verdicts.log
+  touch transient done/b7-retry.3
+  OMA_ORDER_MODE=off
+  (set +e; verdict b7-retry "$SHA_A" 3 url 0 1 failure 'batch #7' batch; [[ $ORDER_RETRY == 1 ]])
+  [[ -e done/b7-retry.3 && ! -e "done/pr.7.$SHA_A" && ! -s verdicts.log ]]
+  grep -q 'worker failed before a decision, retained for retry' vlog.txt
+  rm transient; touch done/b7-retry.3
+  (set +e; OMA_COMMENT_EVERY=99999999999 verdict b7-retry "$SHA_A" 3 url 0 1 failure 'batch #7' batch)
+  [[ -e done/b7-retry.3 && -e "done/pr.7.$SHA_A" && $(wc -l < verdicts.log) == 1 ]]
+)
+
+# Acknowledged rows remain checkpointable and should not occupy a review slot.
+(
+  ROOT=$(mktemp -d); trap 'rm -rf -- "$ROOT"' EXIT
+  SLOT_HEADS=(); OMA_ORDER_MODE=off
+  printf '10.%s\t1105.1\n' "$SHA_A" > "$ROOT/writer-pending.tsv"
+  load_durable_writer_hints
+  valid_batch=$(row b10-aaaaaaaaaaaa "$SHA_A" success 'batch #10' batch)
+  QL=("$legacy" "$valid_batch" "$check" "$wrong_batch" "$revised"); QI=0
+  expect "$wrong_batch" ''; expect "$revised" ''
+  [[ $(checkpoint) == "$(printf '%s\n' "$legacy" "$valid_batch" "$check")" ]]
+  : > "$ROOT/writer-pending.tsv"; load_durable_writer_hints
+  expect "$legacy" ''; expect "$valid_batch" ''; expect "$check" ''
 )

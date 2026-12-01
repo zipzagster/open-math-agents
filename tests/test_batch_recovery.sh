@@ -136,13 +136,12 @@ echo 'Only the lost decision was checked again, and the new receipt drained it.'
   export BC="$scratch/route-worker" BATCH_CENSUS="$scratch/route-census" SHARDS=64
   mkdir -p "$BC" "$BATCH_CENSUS"
   printf '%s\t%s\tproofs/a.lean\n' "$lost" "$reviewed" > "$BATCH_CENSUS/routes.tsv"
-  for SHARD in 24 31; do
+  for SHARD in 0 24 31 32 63; do
     load_worker_routes
     python3 -I "$WS/tools/batch_routes.py" load "$BATCH_CENSUS/routes.tsv" "$BC/expected" "$SHARD" "$SHARDS"
     cmp "$BC/expected" "$BC/other_routes.tsv"
     rm "$BC/other_routes.tsv"
   done
-  SHARD=32; load_worker_routes; [[ ! -e "$BC/other_routes.tsv" ]]
   SHARD=24; SHARDS=48; load_worker_routes; [[ ! -e "$BC/other_routes.tsv" ]]
   SHARDS=64; mv "$BATCH_CENSUS/routes.tsv" "$BATCH_CENSUS/saved"
   load_worker_routes; [[ ! -e "$BC/other_routes.tsv" ]]
@@ -383,6 +382,16 @@ MOCK
   record "$W" 13 "$merge" "$head"; [[ $RECORDED == 1 ]]
   reject proofs/other.lean "$dep"
   record "$W" 14 "$merge" "$head"; [[ $RECORDED == 1 ]]
+  # Filed early (#146024): the merge's first parent lacks the reduction although main has it now. The rejection is
+  # published (the merger closes the pull request); only a stale worker copy is rechecked.
+  early=$(git -C "$WS" commit-tree "$head^{tree}" -p "$stale" -p "$head" -m early-merge)
+  git -C "$WS" checkout -q --detach "$base"
+  reject proofs/sample.R1.H2.lean "$dep"
+  record "$W" 17 "$early" "$head"; [[ $RECORDED == 1 ]]
+  tail -1 "$BC/verdicts.jsonl" | jq -e '.pr == 17 and .verdict == "rejected"' >/dev/null
+  reject proofs/sample.R1.H2.lean "$dep"
+  record "$W" 18 "$merge" "$head"; [[ $RECORDED == 0 ]]
+  git -C "$WS" checkout -q --detach "$stale"
   # A removal on current main is authoritative. A failed refresh is a bounded checker fault.
   git --git-dir="$scratch/prerequisites.git" update-ref refs/heads/main "$stale"
   git -C "$WS" checkout -q --detach "$stale"

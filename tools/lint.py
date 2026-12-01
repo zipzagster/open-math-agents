@@ -6,7 +6,7 @@ Prints JSON {ok, type, problem, ..., errors}. Exit code 0 only if ok.
 
 Four kinds of file:
   proofs/<problem id>.lean      proves (or refutes) a catalogue problem: OMA.solution / OMA.disproof
-  proofs/<X>.R<n>.H<k>.lean     proves step H<k> of the merged reduction reductions/<X>.R<n>.lean
+  proofs/<X>.R<n>.H<k>.lean     proves or refutes step H<k> of the merged reduction reductions/<X>.R<n>.lean
   reductions/<X>.R<n>.lean      splits X (a problem or a step) into 2 to 4 hypotheses H1..Hk with H1 → … → Hk → X
   statements/<id>.lean          states, for the first time, a problem that had no Lean statement (data/extra.json);
                                 compiles with exactly one sorry (the body of main); merged only after human review
@@ -28,7 +28,7 @@ from pathlib import Path
 path, catalog_path = sys.argv[1], sys.argv[2]
 rel = os.path.relpath(path).replace(os.sep, "/")
 errors = []
-out = {"file": rel}
+out: dict[str, object] = {"file": rel}
 
 cat = json.load(open(catalog_path, encoding="utf-8"))
 PROBLEMS = {p["id"]: p for p in cat["problems"]}
@@ -45,6 +45,35 @@ _data_dir = Path(os.path.abspath(catalog_path)).parent
 _extra2 = _data_dir / "extra2.json"
 _extra3 = _data_dir / "extra3.json.gz"
 
+
+
+# Vacuous statements (29 Nov 2026). Splits only at the top level, so a nested (P → Q) or (a = b) is left alone.
+def _top_split(s, sep):
+    out, depth, cur, i = [], 0, "", 0
+    while i < len(s):
+        c = s[i]
+        if c in "([{⟨": depth += 1
+        elif c in ")]}⟩": depth -= 1
+        if depth == 0 and s.startswith(sep, i):
+            out.append(cur); cur = ""; i += len(sep); continue
+        cur += c; i += 1
+    return out + [cur]
+def _unwrap(s):
+    s = s.strip()
+    while s.startswith("(") and s.endswith(")") and len(_top_split(s[1:-1], ")")) == 1 and s[1:-1].count("(") == s[1:-1].count(")"):
+        s = s[1:-1].strip()
+    return s
+def trivially_true(stmt):
+    core = " ".join(stmt.split())
+    while True:  # leading binders "∀ x y, " at the top level
+        m = re.match(r"∀[^,]*,\s*", core)
+        if not m or "(" in m.group(0) and m.group(0).count("(") != m.group(0).count(")"): break
+        core = core[m.end():]
+    parts = [_unwrap(p) for p in _top_split(core, "→")]
+    last = parts[-1]
+    if last in parts[:-1]: return True
+    eq = _top_split(last, "=")
+    return len(eq) == 2 and _unwrap(eq[0]) == _unwrap(eq[1])
 
 def secondary_ids():
     if _extra2.exists():
@@ -262,6 +291,9 @@ if errors:
     out.update(ok=False, errors=errors)
     print(json.dumps(out, ensure_ascii=False))
     sys.exit(1)
+# Past the early exit every branch that leaves `target` unset has already reported an error
+# (unknown id, statement missing, reduction whose target is unknown), so it is set below.
+assert target is not None
 
 raw = open(path, "rb").read()
 # Proofs are capped at 512 KiB. A problem listed in tools/large_proofs.txt ("<id> <max KiB>", for a proof whose
@@ -392,9 +424,15 @@ elif ftype == "proof":
     theorem = "OMA." + ("disproof" if disproof else "solution")
 elif ftype == "step":
     st = re.escape(target["statement"])
-    if len(re.findall(r"\btheorem\s+OMA\.solution\s*:\s*" + st + r"\s*:=", code)) != 1 or len(re.findall(r"\bOMA\.solution\b", code)) != 1:
-        errors.append(f"must contain exactly one `theorem OMA.solution : {target['statement']} := ...`")
-    theorem = "OMA.solution"
+    proof = re.findall(r"\btheorem\s+OMA\.solution\s*:\s*" + st + r"\s*:=", code)
+    disproof = re.findall(r"\btheorem\s+OMA\.disproof\s*:\s*¬\s*\(\s*" + st + r"\s*\)\s*:=", code)
+    if len(proof) + len(disproof) != 1 or len(re.findall(r"\bOMA\.(solution|disproof)\b", code)) != 1:
+        errors.append(f"must contain exactly one `theorem OMA.solution : {target['statement']} := ...` "
+                      f"or `theorem OMA.disproof : ¬ ({target['statement']}) := ...`, and no other mention of them")
+    if disproof and not Path(__file__).with_name("step-disproofs-enabled").is_file():
+        errors.append("step disproof submissions are not enabled yet; file a false-step review report")
+    polarity = "disproof" if disproof else "proof"
+    theorem = "OMA." + ("disproof" if disproof else "solution")
 elif ftype == "statement":
     ns = f"OMA.{ssan(pid)}"
     if not re.search(r"^namespace\s+" + re.escape(ns) + r"\s*$", code, re.M) or not re.search(r"^end\s+" + re.escape(ns) + r"\s*$", code, re.M):
@@ -404,6 +442,9 @@ elif ftype == "statement":
         errors.append("must contain exactly one `theorem main : <the statement> := by sorry`")
     elif re.fullmatch(r"\s*(sorry|True|False)\s*", mains[0][0]):
         errors.append("the statement of main is a placeholder: state the actual problem")
+    elif trivially_true(mains[0][0]):
+        # 29 Nov: statements "∀ n, a n = a n" and "∀ k, P → P" were merged and then "solved" (oeis-a340726, oeis-a387383)
+        errors.append("the statement of main is trivially true (P → P, x = x): state the actual problem")
     if len(re.findall(r"\bsorry\b", code)) != 1:
         errors.append("exactly one sorry is allowed: the body of main (definitions must be complete)")
     if re.search(r"\b(theorem|lemma)\s+(?!main\b)\S+", code):
@@ -563,6 +604,58 @@ else:  # reduction
     extra = [name for kind, name in others if not (kind == "def" and re.fullmatch(r"H[1-9]", name))]
     if extra:
         errors.append(f"only the H definitions may be declared (lemmas are fine): {', '.join(extra[:5])}")
+    # A hypothesis can still be the target reached through a local Prop alias:
+    #     private abbrev Tgt : Prop := <target>        def H1 : Prop := C -> Tgt
+    # Proving H1 is proving the target, so the reduction moves nothing -- and the "H or not H"
+    # shape (H1 := C -> Tgt, H2 := not C -> Tgt) is exactly what join.txt calls a split worth
+    # nothing. Found in reductions/Erdos982.erdos_982.R1.H1.R1.H2.R1.H2.R1.H1.R1.lean (merged
+    # 2026-11); the same shape let open pull request #24229 pass while restating its target.
+    # The alias can take other shapes (any modifier or @[simp], arguments, parentheses, `id`, a second alias, a
+    # structure with the target as a field, several lines, `open … renaming H1 → Tgt`), so follow every local
+    # definition: one whose body names the target, or a definition that does, is the target for this purpose.
+    head_re = re.compile(r"^[ \t]*(?:@\[[^\]\n]*\][ \t]*)*(?:set_option\s+\S+\s+\S+\s+in\s+)*"
+                         r"(?:(?:private|protected|noncomputable|partial|nonrec|scoped|local)\s+)*"
+                         r"(def|abbrev|instance|structure|class|inductive|opaque|theorem|lemma|example|end|namespace|section|open|variable)\b"
+                         r"[ \t]*([^\s:({\[⦃]*)", re.M)
+    heads = list(head_re.finditer(code))
+    local, htext = {}, {}
+    for j, hm in enumerate(heads):
+        kind, name = hm.group(1), hm.group(2)
+        body = code[hm.end():heads[j + 1].start() if j + 1 < len(heads) else len(code)]
+        if kind == "def" and re.fullmatch(r"H[1-9]", name):
+            htext[int(name[1])] = body
+        elif kind in ("def", "abbrev", "instance", "structure", "class", "inductive", "opaque") and name:
+            local[name.split(".")[-1]] = body
+    tgt_names = set()
+    for full in [target["statement"], target.get("decl") or ""]:
+        full = full.removeprefix("type_of% @").strip()
+        parts = [x for x in full.split(".") if x]
+        if parts:
+            tgt_names |= {".".join(parts), ".".join(parts[-2:])}
+            if parts[-1] != "main" and not re.fullmatch(r"H[1-9]", parts[-1]):
+                tgt_names.add(parts[-1])
+    for om in re.finditer(r"^[ \t]*open\s+([^\n]*)", code, re.M):
+        opened = om.group(1)
+        if any(len(parts) > 1 and re.search(r"(?<![\w'])" + re.escape(n.rsplit(".", 1)[0]) + r"(?![\w'])", opened)
+               for n in tgt_names for parts in [n.split(".")]):
+            tgt_names |= {n.rsplit(".", 1)[1] for n in tgt_names if "." in n}  # `open <its namespace>`: the bare name
+        rm = re.match(r"\s*(\S+)\s+renaming\b(.*)", opened)
+        if rm:
+            for old, new in re.findall(r"([\w.']+)\s*(?:→|->)\s*([\w.']+)", rm.group(2)):
+                local[new] = f"{rm.group(1)}.{old}"
+    mentions = lambda txt, names: any(re.search(r"(?<![\w'])" + re.escape(n) + r"(?![\w'])", txt) for n in names)
+    tainted, grew = set(), True
+    while grew:
+        grew = False
+        for name, body in local.items():
+            if name not in tainted and mentions(body, tgt_names | tainted):
+                tainted.add(name)
+                grew = True
+    for i in sorted(htext):
+        via = sorted(n for n in tainted if mentions(htext[i], {n}))
+        if via:
+            errors.append(f"H{i} reaches the target through the local alias {', '.join(via[:3])} (a definition built "
+                          "from the target): state each hypothesis itself, as a lemma easier than the target")
     chain = r"\s*→\s*".join(f"H{i}" for i in range(1, k + 1))
     tgt = re.escape(target["statement"])
     if k and len(re.findall(r"\btheorem\s+main\s*:\s*" + chain + r"\s*→\s*" + tgt + r"\s*:=", code)) != 1:

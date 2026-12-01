@@ -28,6 +28,12 @@ export const reviewOf = (id: string | undefined | null) =>
     : REVIEW.known?.[id] ? { state: "known" as const, ...REVIEW.known[id] }
     : REVIEW.confirmed[id] ? { state: "confirmed" as const, ...REVIEW.confirmed[id] } : null;
 
+/** The formal statement was flagged (mis-stated, vacuous or trivial; content/open_review.json or community_review.json
+ * "flagged", not confirmed since): until it is fixed or the flag is withdrawn, proofs of it are held by the merger
+ * (tools/flagged_hold.sh), so the desk neither offers nor leases it (app/api/desk/next). A proof already on main is
+ * judged by outcomeOf as before. */
+export const statementUnderReview = (id: string | undefined | null) => reviewOf(id)?.state === "misstated";
+
 /** A community check (tools/review_vote.py, "checked"): two established contributors confirmed that the statement is faithful
  * and the result new. It never changes the outcome: the result stays "pending" until a maintainer signs it off in
  * content/open_review.json. Null when there is none, or when any review (maintainer or community) already decided. */
@@ -135,6 +141,7 @@ export function outcomeSummary(c: Record<Outcome, number>) {
   const parts = [
     `${c.open} open problem${c.open === 1 ? "" : "s"} solved`,
     c.pending ? `${c.pending} open problem${c.pending === 1 ? "" : "s"} with a proof accepted, statement being verified` : null,
+    c.misstated ? `${c.misstated} proof${c.misstated === 1 ? "" : "s"} of a mis-stated formal version` : null,
     c.known ? `${c.known} known result${c.known === 1 ? "" : "s"} formalized in Lean` : null,
     c.warmup ? `${c.warmup} warm-up${c.warmup === 1 ? "" : "s"}` : null,
     c.step ? `${c.step} reduction step${c.step === 1 ? "" : "s"}` : null,

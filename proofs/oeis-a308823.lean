@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a308823
-import Mathlib
 
 /-!
 # A308823: Barker's recurrence
@@ -133,9 +132,7 @@ theorem H5_add (F G : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) (m : ℕ) :
   rw [← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun t _ => H4L_add (F (t + 1)) (G (t + 1)) _ _
 
-theorem H3_zero (r k : ℕ) : H3 (fun _ _ _ => 0) r k = 0 := by
-  unfold H3 I3
-  simp only [Finset.sum_const_zero]
+theorem H3_zero (r k : ℕ) : H3 (fun _ _ _ => 0) r k = 0 := by simp [H3, I3]
 
 def N5 (m : ℕ) : ℕ := H5 (fun _ _ _ _ _ => 1) m
 
@@ -145,25 +142,13 @@ def N3 (r : ℕ) : ℕ := H3 (fun _ _ _ => 1) r 1
 
 def N2 (r : ℕ) : ℕ := (r + 2) / 2
 
-theorem relR5 (m : ℕ) : N5 (m + 5) = N5 m + N4 (m + 4) := by
-  unfold N5 N4
-  rw [H5_shift]
+theorem relR5 (m : ℕ) : N5 (m + 5) = N5 m + N4 (m + 4) := by simp [N5, N4, H5_shift]
 
-theorem relR4 (r : ℕ) : N4 (r + 4) = N4 r + N3 (r + 3) := by
-  unfold N4 N3
-  rw [H4L_peel]
+theorem relR4 (r : ℕ) : N4 (r + 4) = N4 r + N3 (r + 3) := by simp [N4, N3, H4L_peel]
 
-theorem relR3 (r : ℕ) : N3 (r + 3) = N3 r + N2 r := by
-  unfold N3 N2
-  rw [H3_peel]
-  congr 1
-  unfold I3
-  rw [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]
-  omega
+theorem relR3 (r : ℕ) : N3 (r + 3) = N3 r + N2 r := by simp [N3, N2, I3, H3_peel]
 
-theorem relR2 (t : ℕ) : N2 (t + 1) + N2 t = t + 2 := by
-  unfold N2
-  omega
+theorem relR2 (t : ℕ) : N2 (t + 1) + N2 t = t + 2 := by grind [N2]
 
 def S5 (m : ℕ) : ℕ := H5 (fun l _ _ _ _ => l) m
 
@@ -171,20 +156,7 @@ theorem relS5 (m : ℕ) : S5 (m + 5) = S5 m + N5 m + N4 (m + 4) := by
   unfold S5 N5 N4
   rw [H5_shift, H5_add (fun l _ _ _ _ => l) (fun _ _ _ _ _ => 1)]
 
-theorem a_eq (n : ℕ) : OMA.S_oeis_a308823.a n = S5 n := by
-  unfold OMA.S_oeis_a308823.a S5 H5
-  rw [icc_range]
-  refine Finset.sum_congr rfl fun t _ => ?_
-  unfold H4L
-  rw [icc_range']
-  refine Finset.sum_congr rfl fun s1 _ => ?_
-  unfold H3
-  rw [icc_range', show (n - (t + 1 + s1) - (t + 1)) / 3 + 1 - (t + 1 + s1) =
-    (n - (t + 1) - (t + 1 + s1)) / 3 + 1 - (t + 1 + s1) by omega]
-  refine Finset.sum_congr rfl fun s2 _ => ?_
-  unfold I3
-  rw [icc_range', show (n - (t + 1 + s1 + s2) - (t + 1 + s1) - (t + 1)) / 2 + 1 - (t + 1 + s1 + s2) =
-    (n - (t + 1) - (t + 1 + s1) - (t + 1 + s1 + s2)) / 2 + 1 - (t + 1 + s1 + s2) by omega]
+theorem a_eq (n : ℕ) : OMA.S_oeis_a308823.a n = S5 n := by grind [OMA.S_oeis_a308823.a, S5, H5, H4L, H3, I3, icc_range, icc_range']
 
 end PA308823
 
@@ -258,7 +230,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a308823.main := by
     exact_mod_cast PA308823.relS5 (m + 14)
   have hS5_15 : (PA308823.S5 (m + 20) : ℤ) = PA308823.S5 (m + 15) + PA308823.N5 (m + 15) + PA308823.N4 (m + 19) := by
     exact_mod_cast PA308823.relS5 (m + 15)
-  linear_combination hR2_12 - 2*hR2_13 + hR2_14 + hR3_12 - hR3_13 - hR3_14 + hR3_15 - hR4_9 +
-    hR4_10 + hR4_11 - hR4_13 - hR4_14 + hR4_15 + hR5_0 - hR5_1 - hR5_2 + 2*hR5_5 - hR5_8 -
-    hR5_9 + hR5_10 - hS5_0 + hS5_1 + hS5_2 - hS5_5 - hS5_6 - hS5_7 + hS5_8 + hS5_9 + hS5_10 -
-    hS5_13 - hS5_14 + hS5_15
+  omega

@@ -2,6 +2,7 @@ import "server-only";
 import { env as cfEnv } from "cloudflare:workers";
 import { getProblem } from "@/lib/catalog";
 import { REPO } from "@/lib/site";
+import { joinFlight, type Flight } from "@/lib/edgecache";
 import { computeWorld, LEDGER_SHARD, sameEntry, upsertEntry, type LedgerEntry, type World } from "@/lib/ledgercore";
 
 export * from "@/lib/ledgercore";
@@ -40,7 +41,9 @@ const shardRange = (meta: LedgerMeta | null) => {
 };
 type Ledger = { at: number; list: LedgerEntry[]; version: string; meta: LedgerMeta | null };
 let LEDGER: Ledger | null = null;
-let READING: Promise<Ledger> | null = null;
+// The read in progress, shared through joinFlight (lib/edgecache.ts): a read whose request has ended cannot settle for
+// another request, and a plain shared promise then failed every later read of the isolate (see lib/db.ts BASE_FLIGHT).
+const READING = new Map<string, Flight>();
 const TTL = 60_000;
 
 /** One family's shards, each fetched again only when its meta lists a new version (or does not list it). */
@@ -65,8 +68,10 @@ async function readFamily(store: KV, metaKey: string, key: (k: number) => string
 /** Every entry, backfill and live merged by pull request (cached a minute per isolate; a failed read keeps the last). */
 export function readLedger(): Promise<Ledger> {
   if (LEDGER && Date.now() - LEDGER.at < TTL) return Promise.resolve(LEDGER);
-  if (READING) return READING;
-  const run = (async (): Promise<Ledger> => {
+  const running = joinFlight(READING, "ledger", () => readLedger());
+  if (running) return running;
+  let run: Promise<Ledger> | undefined = undefined;
+  run = (async (): Promise<Ledger> => {
     await Promise.resolve(); // READING is set before this body runs on
     try {
       const store = kv();
@@ -81,10 +86,10 @@ export function readLedger(): Promise<Ledger> {
       if (LEDGER) return (LEDGER = { ...LEDGER, at: Date.now() - TTL / 2 });
       return { at: 0, list: [], version: "none", meta: null };
     } finally {
-      READING = null;
+      if (READING.get("ledger")?.p === run) READING.delete("ledger");
     }
   })();
-  READING = run;
+  READING.set("ledger", { p: run, at: Date.now() });
   return run;
 }
 

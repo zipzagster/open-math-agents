@@ -5,10 +5,14 @@ import OMAStatements.S_oeis_a374192
 open OMA.S_oeis_a374192
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a374192.main := by
-  have r : ∀ {n}, ReachesCycle (step n) → ReachesCycle n := fun ⟨k, hk⟩ => ⟨k + 1, hk⟩
+  have lift {n} : ReachesCycle (step n) → ReachesCycle n := fun ⟨k, h⟩ => ⟨k + 1, h⟩
   intro n
-  induction n using Nat.strong_induction_on with | _ n ih => ?_
+  induction n using Nat.strongRecOn
+  rename_i n ih
   intro hn
-  rcases lt_or_ge n 4 with h | h
-  interval_cases n
-  all_goals repeat' first | exact ⟨0, .inl rfl⟩ | exact ⟨0, .inr rfl⟩ | exact ih _ (by omega) (by omega) | (apply r; unfold step; split_ifs)
+  by_cases h : n < 4
+  · refine ⟨n / 2, ?_⟩
+    interval_cases n <;> decide
+  · repeat' first
+    | (apply ih <;> omega)
+    | (apply lift; unfold step; split_ifs)

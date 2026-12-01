@@ -463,7 +463,7 @@ export type Day = { day: string; claims: number; released: number; submitted: nu
 /** Days, newest first. Today alone (the home page's "Today so far") is read every 2 minutes, the long lists every 10. */
 export const getCalendar = (days = 90) => safe<Day[]>("calendar", { days }, [], days <= 1 ? 120 : 600);
 
-export type Step = { id: string; reduction: string; parent: string; k: number; statement: string; module: string; points: number; created_at: string; solved: boolean; reduction_pr: string; reduction_by: string };
+export type Step = { id: string; reduction: string; parent: string; k: number; statement: string; module: string; points: number; created_at: string; solved: boolean; refuted?: boolean; blocked?: boolean; reduction_pr: string; reduction_by: string };
 /** Steps of accepted reductions. Pages: 60 s cache. The desk (fresh=true): 15 s; a step solved meanwhile is refused at claim time (already_solved). */
 export async function getSteps(parent?: string, fresh = false): Promise<Step[]> {
   const ttl = fresh ? 60 : 600;
@@ -528,13 +528,17 @@ export async function getProblemEvents(limit: number, problem: string): Promise<
 type LedgerMod = typeof import("@/lib/ledger");
 type LedgerBase = { L: LedgerMod; world: import("@/lib/ledgercore").World; solved: Solved[]; solvedAt: number | undefined; extra: import("@/lib/ledgercore").Credit[] };
 let BASE: { at: number; value: LedgerBase } | null = null;
-let BASE_RUN: Promise<LedgerBase | null> | null = null;
+// The computation in progress, shared by this isolate's requests through joinFlight (lib/edgecache.ts): a plain shared
+// promise whose creating request had ended rejected every later caller at once and was never cleared, so /solved and
+// the home page answered 503 in 0.07 s until the isolate was recycled (issue #127813, 30 Nov).
+const BASE_FLIGHT = new Map<string, Flight>();
 const MERGE_TTL = 30_000;
 
 async function ledgerBase(): Promise<LedgerBase | null> {
   if (BASE && Date.now() - BASE.at < MERGE_TTL) return BASE.value;
-  if (BASE_RUN) return BASE_RUN;
-  BASE_RUN = (async () => {
+  const running = joinFlight(BASE_FLIGHT, "base", () => ledgerBase());
+  if (running) return running;
+  const p: Promise<LedgerBase | null> = (async () => {
     try {
       const L = await import("@/lib/ledger");
       const [world, solved] = await Promise.all([L.getWorld(() => getSteps()), solvedDb()]);
@@ -545,8 +549,11 @@ async function ledgerBase(): Promise<LedgerBase | null> {
       console.error("ledger", e);
       return BASE?.value ?? null;
     }
-  })().finally(() => (BASE_RUN = null));
-  return BASE_RUN;
+  })().finally(() => {
+    if (BASE_FLIGHT.get("base")?.p === p) BASE_FLIGHT.delete("base");
+  });
+  BASE_FLIGHT.set("base", { p, at: Date.now() });
+  return p;
 }
 
 const MERGED = new Map<string, { at: number; value: unknown }>();
@@ -570,7 +577,7 @@ async function withLedger<T>(key: string, raw: () => Promise<T>, merge: (v: T, b
 
 export const getStats = () => withLedger("stats", statsDb, (s, b) => b.L.mergeStats(s, b.extra, b.world));
 /** Every solved problem and step with its solver of record (oma_solved_list), and the ledger's the database lacks. */
-export const getSolved = () => withLedger("solved", solvedDb, (_v, b) => b.L.mergeSolved(b.solved, b.extra));
+export const getSolved = () => withLedger("solved", solvedDb, (_v, b) => b.L.mergeSolved(b.solved, b.extra, b.world));
 export const getLeaderboard2 = (minutes?: number) =>
   withLedger(`lb2:${minutes ?? ""}`, () => leaderboard2Db(minutes), (v, b) =>
     b.L.mergeBoard(v, readAt("leaderboard2", minutes ? { minutes } : {}), b.solved, b.solvedAt, b.extra, b.world, minutes));

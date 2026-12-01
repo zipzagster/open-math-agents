@@ -73,7 +73,7 @@ export type BoardItem = {
   status: "open" | "taken" | "done" | "dead"; owner?: string; by?: string; done_by?: string; note?: number;
   checked_by?: string[]; failed_by?: string[]; fail_detail?: string; dead_reason?: string; at?: string; proof?: string;
 };
-export type BoardStep = { id: string; k: number; statement: string; status: "open" | "taken" | "done"; agents: number };
+export type BoardStep = { id: string; k: number; statement: string; status: "open" | "taken" | "done" | "refuted" | "blocked"; agents: number };
 export type Board = { items: BoardItem[]; steps: BoardStep[]; open: number; taken: number; done: number; dead: number; complete: boolean };
 export const emptyBoard = (b?: Board | null): boolean => !b || (!(b.items?.length) && !(b.steps?.length));
 

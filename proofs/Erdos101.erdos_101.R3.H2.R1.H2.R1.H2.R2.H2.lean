@@ -1,5 +1,7 @@
 import OMAReductions.R_Erdos101_erdos_101_R3_H2_R1_H2_R1_H2_R2
 import Mathlib
+-- Erdos101.erdos_101.R3.H2.R1.H2.R1.H2.R2.H2: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 /-!
 # Steiner Four-Line Packing, Univariate Bézout Restriction, and Star Cap Lemmas
@@ -36,38 +38,6 @@ private lemma card_inter_eq_four {S : Finset ℝ²} {L : AffineSubspace ℝ ℝ�
     simp only [Set.mem_inter_iff, SetLike.mem_coe, Finset.mem_filter, and_comm]
   rw [hset, Set.ncard_coe_finset] at hncard
   exact hncard
-
-theorem h1_steiner_four_lines :
-    ∀ (S : Finset ℝ²) (A : Finset (AffineSubspace ℝ ℝ²)),
-      (∀ L ∈ A, L ∈ linesWithPointsFor 4 (S : Set ℝ²)) →
-      12 * A.card ≤ S.card * S.card - S.card := by
-  intro S A hA
-  let F : AffineSubspace ℝ ℝ² → Finset (ℝ² × ℝ²) := fun L => (S.filter (fun p => p ∈ L)).offDiag
-  have hF12 : ∀ L ∈ A, (F L).card = 12 := fun L hL => by
-    dsimp only [F]
-    rw [Finset.offDiag_card _, card_inter_eq_four (hA L hL)]
-  have hdisj : (A : Set (AffineSubspace ℝ ℝ²)).PairwiseDisjoint F := by
-    intro L1 hL1 L2 hL2 hne
-    dsimp only [Function.onFun]
-    rw [Finset.disjoint_left]
-    intro pq hpq1 hpq2
-    obtain ⟨hp1, hq1, hpq_ne⟩ := Finset.mem_offDiag.mp hpq1
-    obtain ⟨hp2, hq2, _⟩ := Finset.mem_offDiag.mp hpq2
-    exact hne (line_eq_of_two_pts (hA L1 (Finset.mem_coe.mp hL1))
-      (hA L2 (Finset.mem_coe.mp hL2)) hpq_ne
-      (Finset.mem_filter.mp hp1).2 (Finset.mem_filter.mp hq1).2
-      (Finset.mem_filter.mp hp2).2 (Finset.mem_filter.mp hq2).2)
-  have hsub : A.biUnion F ⊆ S.offDiag := by
-    intro pq hpq
-    obtain ⟨L, _, hm⟩ := Finset.mem_biUnion.mp hpq
-    obtain ⟨hp, hq, hne⟩ := Finset.mem_offDiag.mp hm
-    exact Finset.mem_offDiag.mpr ⟨(Finset.mem_filter.mp hp).1, (Finset.mem_filter.mp hq).1, hne⟩
-  have hbi : (A.biUnion F).card = 12 * A.card := by
-    rw [Finset.card_biUnion hdisj, Finset.sum_congr rfl hF12, Finset.sum_const, smul_eq_mul, mul_comm]
-  calc
-    12 * A.card = (A.biUnion F).card := hbi.symm
-    _ ≤ S.offDiag.card := Finset.card_le_card hsub
-    _ = S.card * S.card - S.card := Finset.offDiag_card S
 
 private noncomputable def restrictLine (p₀ v : ℝ²) : MvPolynomial (Fin 2) ℝ →+* Polynomial ℝ :=
   MvPolynomial.eval₂Hom Polynomial.C
@@ -132,31 +102,6 @@ private lemma restrictLine_natDegree_le (p₀ v : ℝ²) (F : MvPolynomial (Fin 
     exact d0
   refine Polynomial.natDegree_mul_le.trans ?_
   omega
-
-theorem h2_univariate_bezout :
-    ∀ (d : ℕ) (F : MvPolynomial (Fin 2) ℝ), F.totalDegree ≤ d →
-      ∀ (p₀ v : ℝ²) (t₀ : ℝ),
-        MvPolynomial.eval (fun i => p₀ i + t₀ * v i) F ≠ 0 →
-        ∀ R : Finset ℝ,
-          (R.filter (fun t : ℝ => MvPolynomial.eval (fun i => p₀ i + t * v i) F = 0)).card ≤ d := by
-  intro d F hdeg p₀ v t₀ hne0 R
-  set g : Polynomial ℝ := restrictLine p₀ v F
-  have hg_ne : g ≠ 0 := by
-    intro hg0
-    apply hne0
-    rw [← eval_restrictLine p₀ v F t₀]
-    change g.eval t₀ = 0
-    rw [hg0, Polynomial.eval_zero]
-  have hg_deg : g.natDegree ≤ d := (restrictLine_natDegree_le p₀ v F).trans hdeg
-  have hr : R.filter (fun t : ℝ => MvPolynomial.eval (fun i => p₀ i + t * v i) F = 0) ⊆
-      g.roots.toFinset := by
-    intro t ht
-    rw [Multiset.mem_toFinset, Polynomial.mem_roots hg_ne, Polynomial.IsRoot.def]
-    change (restrictLine p₀ v F).eval t = 0
-    rw [eval_restrictLine p₀ v F t]
-    exact (Finset.mem_filter.mp ht).2
-  exact (Finset.card_le_card hr).trans
-    ((Multiset.toFinset_card_le _).trans ((Polynomial.card_roots' g).trans hg_deg))
 
 theorem h3_point_star_and_incidence :
     ∀ (S : Finset ℝ²) (A : Finset (AffineSubspace ℝ ℝ²)),

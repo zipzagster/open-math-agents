@@ -19,27 +19,23 @@ private theorem circleNorm {w : ℂ} (hw : w ∈ circle) : ‖w‖ = 1/2 := by
 private theorem circleNeZero {w : ℂ} (hw : w ∈ circle) : w ≠ 0 := by
   intro h
   have hn := circleNorm hw
-  rw [h, norm_zero] at hn
-  norm_num at hn
+  norm_num [h] at hn
 
 private theorem circleDenom {w : ℂ} (hw : w ∈ circle) : 1-w ≠ 0 := by
+  rw [sub_ne_zero]
   intro h
   have hn := circleNorm hw
-  rw [← sub_eq_zero.mp h, norm_one] at hn
-  norm_num at hn
+  norm_num [← h] at hn
 
-private theorem chartPlus {w : ℂ} (_hw : w ∈ circle) : chart w + I = 2*I/(1-w) := by
-  unfold chart
-  ring
+private theorem chartPlus (w : ℂ) : chart w + I = 2*I/(1-w) :=
+  sub_add_cancel _ _
 
 private theorem chartDenom {w : ℂ} (hw : w ∈ circle) : chart w + I ≠ 0 := by
-  rw [chartPlus hw]
+  rw [chartPlus]
   exact div_ne_zero (mul_ne_zero (by norm_num) I_ne_zero) (circleDenom hw)
 
-private theorem coordChart {w : ℂ} (hw : w ∈ circle) : coord (chart w) = w := by
-  unfold coord
-  rw [chartPlus hw, div_div_eq_mul_div, mul_comm (2*I), mul_div_cancel_right₀ _ (mul_ne_zero (by norm_num) I_ne_zero)]
-  ring
+private theorem coordChart (w : ℂ) : coord (chart w) = w := by
+  rw [coord, chartPlus, div_div_cancel₀ (mul_ne_zero (by norm_num) I_ne_zero), sub_sub_cancel]
 
 private theorem chartField {w : ℂ} (hw : w ∈ circle) :
     (chart w)^2+1 = -(4*w)/(1-w)^2 := by
@@ -52,13 +48,13 @@ private theorem derivChart {w : ℂ} (hw : w ∈ circle) :
     HasDerivAt chart (2*I/(1-w)^2) w := by
   have hd : HasDerivAt (fun v : ℂ => 1-v) (-1) w :=
     (hasDerivAt_id w).const_sub (1 : ℂ)
-  change HasDerivAt (fun v : ℂ => 2*I/(1-v)-I) (2*I/(1-w)^2) w
+  unfold chart
   simpa using (((hasDerivAt_const w (2*I : ℂ)).fun_div hd (circleDenom hw)).sub_const I)
 
 private theorem derivCoord {z : ℂ} (hz : z+I ≠ 0) :
     HasDerivAt coord (2*I/(z+I)^2) z := by
   have hd : HasDerivAt (fun v : ℂ => v+I) 1 z := (hasDerivAt_id z).add_const I
-  change HasDerivAt (fun v : ℂ => 1-2*I/(v+I)) (2*I/(z+I)^2) z
+  unfold coord
   simpa [neg_div] using (((hasDerivAt_const z (2*I : ℂ)).fun_div hd hz).const_sub (1 : ℂ))
 
 private theorem derivExpScale (a : ℂ) (t : ℝ) :
@@ -82,9 +78,7 @@ private theorem derivOrbit (r : ℝ) {w : ℂ} (hw : w ∈ circle) (t : ℝ) :
   have h := (derivChart hv).comp t hrot
   have he : (2*I/(1-v)^2) * (w*(frequency r*exp (frequency r*(t:ℂ)))) =
       (r : ℂ) * (chart v ^ 2 + 1) := by
-    have hv' : w*(frequency r*exp (frequency r*(t:ℂ))) = frequency r*v := by
-      dsimp only [v]
-      ring
+    have hv' : w*(frequency r*exp (frequency r*(t:ℂ))) = frequency r*v := mul_left_comm ..
     rw [hv', chartField hv, frequency]
     ring_nf
     simp only [Complex.I_sq] <;> ring
@@ -117,13 +111,12 @@ private theorem periodRestriction (r τ : ℝ) (u : ℝ → ℂ)
     (fun t => (df t).deriv) τ 0
   have hn : coord (u 0) ≠ 0 := by
     obtain ⟨w, hw, hew⟩ := hm 0
-    rw [← hew, coordChart hw]
+    rw [← hew, coordChart]
     exact circleNeZero hw
   have himp : exp ((-rate)*(τ : ℂ)) = 1 := by
     apply mul_left_cancel₀ hn
     simpa [f, hper] using he
-  change exp (rate * (τ : ℂ)) = 1
-  rw [show rate*(τ:ℂ) = -((-rate)*(τ:ℂ)) by ring, Complex.exp_neg, himp, inv_one]
+  simpa [rate, neg_mul, Complex.exp_neg] using congrArg Inv.inv himp
 
 private theorem periodMultiple {r τ : ℝ} (h : exp (frequency r * (τ : ℂ)) = 1) :
     ∃ m : ℤ, r*τ = Real.pi * m := by
@@ -166,21 +159,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_255238.main := by
     exact div_ne_zero (neg_ne_zero.mpr (mul_ne_zero (by norm_num) (circleNeZero hw))) (pow_ne_zero _ (circleDenom hw))
   · rintro u hu hmem ⟨τ, hτ, hper⟩
     have hper' : u τ = u 0 := by simpa using hper 0
-    have h₁ (t : ℝ) : HasDerivAt (fun s => (u s).1) ((1 : ℂ)*((u t).1^2+1)) t := by
-      simpa [evalP] using (hu t).1
-    have h₂ (t : ℝ) : HasDerivAt (fun s => (u s).2) (((Real.sqrt 2 : ℝ) : ℂ)*((u t).2^2+1)) t := by
-      simpa [evalQ] using (hu t).2
-    obtain ⟨m, hm⟩ := periodMultiple (periodRestriction 1 τ _ h₁ (fun t => (hmem t).1) (congrArg Prod.fst hper'))
-    obtain ⟨n, hn⟩ := periodMultiple (periodRestriction (Real.sqrt 2) τ _ h₂
-      (fun t => (hmem t).2) (congrArg Prod.snd hper'))
+    obtain ⟨m, hm⟩ := periodMultiple (periodRestriction 1 τ (fun t => (u t).1)
+      (fun t => by simpa [evalP] using (hu t).1) (fun t => (hmem t).1) (congrArg Prod.fst hper'))
+    obtain ⟨n, hn⟩ := periodMultiple (periodRestriction (Real.sqrt 2) τ (fun t => (u t).2)
+      (fun t => by simpa [evalQ] using (hu t).2) (fun t => (hmem t).2) (congrArg Prod.snd hper'))
     simp only [one_mul] at hm
     have hm0 : m ≠ 0 := by
       intro e
       simp [e] at hm
       linarith
-    have hh : Real.pi * (Real.sqrt 2 * (m : ℝ)) = Real.pi * (n : ℝ) := by
-      rw [hm] at hn
-      linear_combination hn
-    have hr : Real.sqrt 2 = (n : ℝ) / (m : ℝ) :=
-      (eq_div_iff (by exact_mod_cast hm0)).mpr (mul_left_cancel₀ Real.pi_ne_zero hh)
-    exact (irrational_iff_ne_rational _).mp irrational_sqrt_two n m hm0 hr
+    refine (irrational_iff_ne_rational _).mp irrational_sqrt_two n m hm0 ?_
+    apply (eq_div_iff (by exact_mod_cast hm0)).2
+    apply mul_left_cancel₀ Real.pi_ne_zero
+    rw [hm] at hn
+    linear_combination hn

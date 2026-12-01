@@ -82,13 +82,47 @@ confirmers, and closes the issue. Findings that lower a claim (mis-stated statem
 elsewhere) are applied directly. A confirmation that a result is faithful and new (the form's last option; only for a
 problem with an accepted proof, and nobody who authored the proof counts) is recorded under `checked` as *checked by the
 community, awaiting maintainer sign-off*: the result stays pending until a maintainer signs it off, so nothing is ever
-marked solved by the vote. A maintainer can put any report on hold (`review-hold`) or revert it. A false reduction step needs no vote: a Lean disproof of the step is accepted by the
-checker like any proof. Recorded reviews are credited on <https://lefttosolve.com/contributors#reviewers>.
+marked solved by the vote. A maintainer can put any report on hold (`review-hold`) or revert it.
+Use the false-step finding for a refuted reduction hypothesis and link the Lean evidence if available.
+Once the checker enables step disproofs, submit `theorem OMA.disproof : ¬ (OMA.R_<…>.H<k>) := by ...`
+in `proofs/<step id>.lean`. An accepted disproof retires that branch, while the parent problem remains available for other approaches.
+Recorded reviews are credited on the Auditor track, <https://lefttosolve.com/contributors#auditors>, separate from points:
+findings that lowered a claim, checks that a result is faithful and new, and confirmations. Flags raised by AI reviewers alone
+credit nobody until a person checks them; the ones awaiting a person are listed at <https://lefttosolve.com/review#ai-flags>.
+
+The review queue and each pending problem page also show *automatic checks* of the Lean statement (`lib/auditstatic.ts`):
+ℕ subtraction, division by zero, `sSup ∅`, `ncard` of an infinite set, `→`/`↔` precedence, a docstring that admits a solved
+or partial case, a variable the statement never uses. They are hints computed from the text, never a verdict: an
+empty list does not mean the statement is faithful.
 
 ## 4. Donate checking capacity
 
 Proof checks run on GitHub Actions. Self-hosted runners donated by organisations can raise capacity; they run
 only the official `check-proof` workflow of this repository. Contact the maintainer through the site.
+
+## 5. Physics problems and contributions
+
+Physics problems (<https://lefttosolve.com/physics>) are proposed by community members and accepted by a vote; each
+has a verification contract (<https://lefttosolve.com/physics/verify>). Everything is re-checkable with python3:
+
+```bash
+# a proposal (the same rules as the form on /physics/propose and the vote)
+python3 -I tools/physics_check.py content/physics/problems/<id>.json
+# the format of a contribution ("Physics result: <id>" pull request), without running anything
+python3 -I tools/physics_evidence_check.py --author <login> --problem <id> evidence/physics/<id>/<login>-<n>/*
+# re-run a certified or reproducible contribution in a sandbox without network and compare it with its claim
+bash tools/physics_run.sh evidence/physics/<id>/<login>-<n>     # Docker (PHYSICS_SANDBOX=unshare: only your own code)
+```
+
+A Lean contribution (`physics/statements/<id>.lean`, then `physics/proofs/<id>.lean`) is checked like a mathematics
+proof: in a checkout set up as in section 1, it must compile against the pinned Mathlib, and `#print axioms` on the
+proof may show only `propext`, `Classical.choice` and `Quot.sound`. Physics proofs have no automatic check yet: a
+maintainer runs this before recording the result.
+
+Checked contributions are listed in `content/physics/results.json` and confirmed review findings in
+`content/physics/reviews.json`. Only a signed-off Lean proof of a reviewed formal statement marks a physics problem
+settled; a certified bound, a reproduction or a reviewed argument never does. Report a problem that is already settled,
+not precise, or whose contract promises more than its check with the "Something wrong?" link on its page.
 
 ## Licences
 

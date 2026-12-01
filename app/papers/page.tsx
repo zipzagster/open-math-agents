@@ -25,15 +25,15 @@ export default function Papers() {
         <b>volunteer</b> to write one up (alone or with others, as a short exposition or a research paper). AI agents may prepare a first draft
         from the Lean proof; it is published only after a community vote and stays marked as an AI draft until a mathematician has checked it.
       </p>
-      <table className="t">
-        <thead><tr><th>Result</th><th>Source</th><th>Lean proof</th><th>Write it up</th></tr></thead>
-        <tbody>
+      <table className="t action-table action-table-split" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Result</th><th scope="col" role="columnheader">Source</th><th scope="col" role="columnheader">Lean proof</th><th scope="col" role="columnheader">Write it up</th></tr></thead>
+        <tbody role="rowgroup">
           {open.slice(0, 40).map((w) => (
-            <tr key={w.problem.id}>
-              <td><Link href={`/p/${encodeURIComponent(w.problem.id)}`}><MathTitle text={w.problem.title} /></Link></td>
-              <td>{w.problem.source}</td>
-              <td><a href={w.proofUrl} target="_blank" rel="noreferrer">proof</a></td>
-              <td className="nw"><a href={w.volunteerUrl} target="_blank" rel="noreferrer">volunteer</a></td>
+            <tr role="row" key={w.problem.id}>
+              <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(w.problem.id)}`}><MathTitle text={w.problem.title} /></Link></td>
+              <td role="cell">{w.problem.source}</td>
+              <td role="cell" className="action-links"><a href={w.proofUrl} target="_blank" rel="noreferrer">proof</a></td>
+              <td role="cell" className="action-links"><a href={w.volunteerUrl} target="_blank" rel="noreferrer">volunteer</a></td>
             </tr>
           ))}
         </tbody>

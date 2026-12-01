@@ -30,10 +30,7 @@ private theorem b_wrap (n : ℕ) : b (n+1) 0 = b n 0 - b n 2 := by
   simp only [Nat.add_zero]
   rw [sum_range_succ', sum_range_succ' (fun j => (-1:ℤ)^j * n.choose (3*j))]
   simp only [pow_zero, Nat.mul_zero, Nat.choose_zero_right, Nat.cast_one, mul_one]
-  rw [show (∑ j ∈ range (n+1), (-1:ℤ)^(j+1) * n.choose (3*(j+1))) + 1 -
-      (∑ j ∈ range (n+1), (-1:ℤ)^j * n.choose (3*j+2)) =
-      (∑ j ∈ range (n+1), ((-1:ℤ)^(j+1) * n.choose (3*(j+1)) -
-      (-1:ℤ)^j * n.choose (3*j+2))) + 1 by rw [sum_sub_distrib]; ring]
+  rw [add_sub_right_comm, ← sum_sub_distrib]
   congr 1
   apply sum_congr rfl
   intro j _

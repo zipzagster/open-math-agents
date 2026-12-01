@@ -77,12 +77,8 @@ theorem scal (a b c d a' b' c' d' : ZMod 4) (hb : 2 * b = 0) (hc : 2 * c = 0)
   obtain ⟨β', rfl⟩ := ev b' hb'
   obtain ⟨γ', rfl⟩ := ev c' hc'
   obtain ⟨δ', rfl⟩ := ev2 a' d' hd'
-  have := h4
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-  · linear_combination ((β : ℕ) * (γ' : ℕ) - (β' : ℕ) * (γ : ℕ) : ZMod 4) * h4
-  · linear_combination ((β : ℕ) * (δ' : ℕ) - (β' : ℕ) * (δ : ℕ) : ZMod 4) * h4
-  · linear_combination ((δ : ℕ) * (γ' : ℕ) - (δ' : ℕ) * (γ : ℕ) : ZMod 4) * h4
-  · linear_combination ((γ : ℕ) * (β' : ℕ) - (γ' : ℕ) * (β : ℕ) : ZMod 4) * h4
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> ring_nf <;> simp [h4]
+
 
 theorem commB : ∀ a ∈ Subalgebra.centralizer (ZMod 4) ({g1, g2} : Set Mat),
     ∀ b ∈ Subalgebra.centralizer (ZMod 4) ({g1, g2} : Set Mat), Commute a b := by
@@ -116,8 +112,7 @@ theorem injB : Function.Injective fB := by
   have h1 := congrFun (congrFun h 0) 1
   have h2 := congrFun (congrFun h 1) 0
   have h3 := congrFun (congrFun h 1) 1
-  simp only [fB, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-    Matrix.cons_val_fin_one] at h0 h1 h2 h3
+  simp [fB] at h0 h1 h2 h3
   subst h0
   rw [inj2 _ _ h1, inj2 _ _ h2, inj2 _ _ (add_left_cancel h3)]
 

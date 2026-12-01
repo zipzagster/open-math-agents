@@ -89,7 +89,6 @@ private theorem lows_step {b k : ℤ} (hb : 0 < b) (hk : 1 ≤ k) (n : ℕ) :
     Nat.cast_add, List.length_map, sum_shift, scale_step]
   constructor <;> ring
 
-
 private def state2 (n : ℕ) : Fin 6 → ℤ :=
   ![sumVal 2 n, sizeVal 2 n, lowSum 2 n 1, lowSum 2 n 2, lowSize 2 n 1, lowSize 2 n 2]
 
@@ -175,22 +174,6 @@ theorem conjecture2 (n : ℕ) (hn : 4 ≤ n) :
     show k + 5 - 4 = k + 1 by omega]
   change sumVal 2 (k + 4) = 3 * sumVal 2 (k + 3) + 4 * sumVal 2 (k + 2) - 8 * sumVal 2 (k + 1) - 8 * sumVal 2 k
   have h := congrFun (state2_recurrence k) (0 : Fin 6)
-  exact h
-
-theorem conjecture3 (n : ℕ) (hn : 6 ≤ n) :
-    a 3 n = 4 * a 3 (n - 1) + 9 * a 3 (n - 2) + 18 * a 3 (n - 3) - 81 * a 3 (n - 4) - 162 * a 3 (n - 5) - 243 * a 3 (n - 6) := by
-  by_cases he : n = 6
-  · subst n
-    decide
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 7 := ⟨n - 7, by omega⟩
-  simp only [show k + 7 - 1 = (k + 5) + 1 by omega,
-    show k + 7 - 2 = (k + 4) + 1 by omega,
-    show k + 7 - 3 = (k + 3) + 1 by omega,
-    show k + 7 - 4 = (k + 2) + 1 by omega,
-    show k + 7 - 5 = (k + 1) + 1 by omega,
-    show k + 7 - 6 = k + 1 by omega]
-  change sumVal 3 (k + 6) = 4 * sumVal 3 (k + 5) + 9 * sumVal 3 (k + 4) + 18 * sumVal 3 (k + 3) - 81 * sumVal 3 (k + 2) - 162 * sumVal 3 (k + 1) - 243 * sumVal 3 k
-  have h := congrFun (state3_recurrence k) (0 : Fin 8)
   exact h
 
 end OpenMath.RationalSetSums

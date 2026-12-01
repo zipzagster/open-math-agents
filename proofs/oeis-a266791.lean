@@ -4,10 +4,6 @@ namespace OMA.S_oeis_a266791
 
 open PowerSeries
 
-
-
-
-
 lemma state_succ (t : ℕ) (i : ℤ) :
     state (t + 1) i = rule (state t (i - 1)) (state t i) (state t (i + 1)) := rfl
 
@@ -251,17 +247,6 @@ theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) =
       rw [q1, q2, q3]
       ring
   rw [← key, mul_assoc, PowerSeries.mul_inv_cancel _ hden, mul_one]
-
-/-- Controls: the entry's data a(0..15). -/
-theorem controls : a 0 = 1 ∧ a 1 = 3 ∧ a 2 = 7 ∧ a 3 = 14 ∧ a 4 = 29 ∧ a 5 = 58 ∧ a 6 = 117 ∧
-    a 7 = 234 ∧ a 8 = 468 ∧ a 9 = 937 ∧ a 10 = 1875 ∧ a 11 = 3751 ∧ a 12 = 7502 ∧
-    a 13 = 15005 ∧ a 14 = 30010 ∧ a 15 = 60021 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := values
-  have h13 : (a 13 : ℚ) = 15005 := by rw [closed_form 13 (by norm_num)]; norm_num
-  have h14 : (a 14 : ℚ) = 30010 := by rw [closed_form 14 (by norm_num)]; norm_num
-  have h15 : (a 15 : ℚ) = 60021 := by rw [closed_form 15 (by norm_num)]; norm_num
-  exact ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, by exact_mod_cast h13,
-    by exact_mod_cast h14, by exact_mod_cast h15⟩
 
 /-- Both of Barker's conjectures. -/
 theorem conjecture :

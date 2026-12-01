@@ -69,3 +69,42 @@ worker
 printf '1\n2\n3\n' > "$BC/expected"
 for result in solo recorded; do sort "$BC/$result" | cmp - "$BC/expected"; done
 echo "All three simultaneous results were retried alone and recorded exactly once."
+
+(
+  BC="$scratch/overlap"
+  GITHUB_RUN_ID=124
+  mkdir -p "$BC"
+  touch "$BC/done.tsv" "$BC/recorded"
+  pick() {
+    case $1 in
+      0) echo '1 head1 merge1' ;;
+      1) if grep -Fxq '1 rejected' "$BC/recorded"; then echo '2 head2 merge2'; fi ;;
+      2) echo '3 head3 merge3' ;;
+      3) if [[ $(wc -l < "$BC/recorded") -eq 3 ]]; then echo '4 head4 merge4'; fi ;;
+    esac
+  }
+  sandbox() {
+    local pr reason='does not compile'; pr=$(cat "$1/pr")
+    if [[ $1 == "$BC/w0" ]]; then
+      [[ $(busy) == 0 ]] || return 1
+      printf '{"verdict":"accepted"}\n' > "$1/verdict.json"
+      echo "$pr" >> "$BC/solo"
+      return
+    fi
+    case $pr in
+      2) for _ in {1..100}; do [[ -e "$BC/started-3" ]] && break; command sleep 0.03; done ;;
+      3) touch "$BC/started-3" ;;
+      4) reason='timeout: over 30 minutes' ;;
+    esac
+    printf '{"verdict":"rejected","reason":"%s"}\n' "$reason" > "$1/verdict.json"
+  }
+  record() {
+    printf '%s %s\n' "$2" "$(jq -r .verdict "$1/verdict.json")" >> "$BC/recorded"
+    if [[ $(wc -l < "$BC/recorded") -eq 4 ]]; then touch "$BC/stop"; fi
+  }
+  BATCH_DEADLINE=$(( $(date +%s) + 10 ))
+  worker
+  sort "$BC/solo" | cmp - <(printf '2\n3\n4\n')
+  sort "$BC/recorded" | cmp - <(printf '1 rejected\n2 accepted\n3 accepted\n4 accepted\n')
+)
+echo "Only the overlapping failures and explicit timeout were retried."

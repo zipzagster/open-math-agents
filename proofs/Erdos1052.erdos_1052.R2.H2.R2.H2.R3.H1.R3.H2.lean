@@ -1,5 +1,7 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R2_H2_R3_H1_R3
 import Mathlib
+-- Erdos1052.erdos_1052.R2.H2.R2.H2.R3.H1.R3.H2: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 namespace Scratch1052R3H1
 
@@ -194,116 +196,6 @@ theorem r1_h1 :
   have hyEq := (hchar y hyS hyoc).2.2
   dsimp only at hxy
   rw [hxy] at hxEq
-  omega
-
-theorem r1_h2 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        (∑ t ∈ S, (1 + t).factorization 2) ≤ a + 1 ∧ S.card ≤ a + 1 := by
-  intro c hc _ a S b u _ hsub hS hbal
-  exact two_adic_budget hc hsub hS hbal
-
-theorem r2_h1 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ A : Finset ℕ, A ⊆ Finset.Icc 3 (4096 * (Ω c + 1)) → 4 ≤ A.card →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S.filter (· ≤ 4096 * (Ω c + 1)) = A → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        (S.filter (fun t => ordCompl[2] (1 + t) = 1 ∧ t ≤ 4096 * (Ω c + 1))).card ≤ A.card ∧
-        ∀ t ∈ S, ordCompl[2] (1 + t) = 1 → 4096 * (Ω c + 1) < t →
-          13 ≤ (1 + t).factorization 2 ∧ 1 + t = 2 ^ (1 + t).factorization 2 := by
-  intro c _ _ A _ _ a S b u _ hpref _ _
-  refine ⟨?_, ?_⟩
-  · have hsub : S.filter (fun t => ordCompl[2] (1 + t) = 1 ∧ t ≤ 4096 * (Ω c + 1)) ⊆ A := by
-      rw [← hpref]
-      intro t ht
-      obtain ⟨htS, _, hle⟩ := Finset.mem_filter.mp ht
-      exact Finset.mem_filter.mpr ⟨htS, hle⟩
-    exact Finset.card_le_card hsub
-  · intro t _ hoc hgt
-    have heq : 1 + t = 2 ^ (1 + t).factorization 2 := by
-      have h := Nat.ordProj_mul_ordCompl_eq_self (1 + t) 2
-      rw [hoc, mul_one] at h
-      exact h.symm
-    refine ⟨?_, heq⟩
-    by_contra hlt
-    push Not at hlt
-    have hpow : 2 ^ (1 + t).factorization 2 ≤ 2 ^ 12 :=
-      Nat.pow_le_pow_right (by decide) (by omega)
-    have h4096 : 4096 ≤ 4096 * (Ω c + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-    omega
-
-theorem r2_h2 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        ∀ q ∈ S, ∀ p r : ℕ, p.Prime → r.Prime → p * r ∣ 1 + q → max 2 c < min p r →
-          p ∈ S ∧ r ∈ S ∧ 2 * (p * r) ∣ 1 + q ∧ ordCompl[2] (1 + q) ≠ 1 := by
-  intro c hc _ a S b u _ hsub hS hbal q hq p r hp hr hdiv hgt
-  have hp_gt : max 2 c < p := lt_of_lt_of_le hgt (min_le_left p r)
-  have hr_gt : max 2 c < r := lt_of_lt_of_le hgt (min_le_right p r)
-  have hpS : p ∈ S := prime_dvd_support_of_gt hc hq hp hp_gt hS hbal (dvd_trans (dvd_mul_right p r) hdiv)
-  have hrS : r ∈ S := prime_dvd_support_of_gt hc hq hr hr_gt hS hbal (dvd_trans (dvd_mul_left r p) hdiv)
-  have hq3 : 3 ≤ q := (Finset.mem_Icc.mp (hsub hq)).1
-  have hqodd : Odd q := (hS q hq).1.odd_of_ne_two (by omega)
-  have h2q : 2 ∣ 1 + q := by rcases hqodd with ⟨k, rfl⟩; exact ⟨k + 1, by omega⟩
-  have hcp : Nat.Coprime 2 p := (Nat.prime_two.coprime_iff_not_dvd).mpr fun h => by
-    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).mp h; omega
-  have hcr : Nat.Coprime 2 r := (Nat.prime_two.coprime_iff_not_dvd).mpr fun h => by
-    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_two hr).mp h; omega
-  have h2pr : 2 * (p * r) ∣ 1 + q := (hcp.mul_right hcr).mul_dvd_of_dvd_of_dvd h2q hdiv
-  have hcop : Nat.Coprime (p * r) (2 ^ (1 + q).factorization 2) :=
-    ((hcp.pow_left _).mul_right (hcr.pow_left _)).symm
-  have hoc_dvd : p * r ∣ ordCompl[2] (1 + q) := by
-    have hfac := Nat.ordProj_mul_ordCompl_eq_self (1 + q) 2
-    rw [← hfac] at hdiv
-    exact hcop.dvd_of_dvd_mul_left hdiv
-  have hoc_ne : ordCompl[2] (1 + q) ≠ 1 := by
-    intro h1
-    rw [h1] at hoc_dvd
-    have := Nat.le_of_dvd (by decide) hoc_dvd
-    have : 3 ≤ p := by omega
-    have : 3 ≤ r := by omega
-    nlinarith
-  exact ⟨hpS, hrS, h2pr, hoc_ne⟩
-
-theorem r3_h1 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        let M := S.filter (fun t => ordCompl[2] (1 + t) = 1)
-        M.card * (M.card + 3) ≤ 2 * (a + 1) := by
-  intro c hc hcore a S b u ha hsub hS hbal M
-  obtain ⟨hchar, hinj⟩ := r1_h1 c hc hcore a S ha hsub hS
-  obtain ⟨hsum, _⟩ := two_adic_budget hc hsub hS hbal
-  let E := M.image (fun t => (1 + t).factorization 2)
-  have hEcard : E.card = M.card := Finset.card_image_of_injOn hinj
-  have hEge : ∀ x ∈ E, 2 ≤ x := by
-    intro x hx
-    obtain ⟨t, htM, rfl⟩ := Finset.mem_image.mp hx
-    obtain ⟨htS, htoc⟩ := Finset.mem_filter.mp htM
-    exact (hchar t htS htoc).1
-  have htri := distinct_sum_ge_two_bound M.card E hEcard hEge
-  have hEsum : ∑ x ∈ E, x = ∑ t ∈ M, (1 + t).factorization 2 := Finset.sum_image (by
-    intro x hx y hy hxy
-    exact hinj hx hy hxy)
-  have hMle : ∑ t ∈ M, (1 + t).factorization 2 ≤ ∑ t ∈ S, (1 + t).factorization 2 :=
-    Finset.sum_le_sum_of_subset (Finset.filter_subset _ S)
   omega
 
 theorem r3_h2 :

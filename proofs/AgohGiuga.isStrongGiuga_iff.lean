@@ -28,22 +28,7 @@ open scoped Nat
 
 private lemma prod_primeFactors_of_squarefree {n : ℕ} (hn0 : n ≠ 0) (hsq : Squarefree n) :
     ∏ p ∈ n.primeFactors, p = n := by
-  have h1 : ∀ p ∈ n.primeFactors, n.factorization p = 1 := by
-    intro p hp
-    have hp_prime : p.Prime := Nat.prime_of_mem_primeFactors hp
-    have hge1 : 1 ≤ n.factorization p :=
-      (hp_prime.dvd_iff_one_le_factorization hn0).mp (Nat.dvd_of_mem_primeFactors hp)
-    have hle1 : n.factorization p ≤ 1 := by
-      by_contra hgt
-      have h2 : 2 ≤ n.factorization p := by omega
-      have hsq_dvd : p * p ∣ n := by
-        rw [← sq]
-        exact (pow_dvd_pow p h2).trans (n.ordProj_dvd p)
-      exact (Nat.squarefree_iff_prime_squarefree.mp hsq p hp_prime) hsq_dvd
-    omega
-  conv_rhs => rw [← Nat.prod_factorization_pow_eq_self hn0, Finsupp.prod, Nat.support_factorization]
-  refine Finset.prod_congr rfl fun p hp => ?_
-  rw [h1 p hp, pow_one]
+  exact Nat.prod_primeFactors_of_squarefree hsq
 
 private lemma dvd_of_squarefree_forall_primeFactors_dvd {n m : ℕ} (hn0 : n ≠ 0) (hsq : Squarefree n)
     (h : ∀ p ∈ n.primeFactors, p ∣ m) : n ∣ m := by

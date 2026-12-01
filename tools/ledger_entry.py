@@ -7,6 +7,10 @@ The merged file is read from base/<path> (the checked file, in the verdict's wor
 raw.githubusercontent.com at the merge commit (not the API); without it a reduction's hypotheses are left unknown.
 Parsing rules: the same as the verdict route (creditLine, reductionHypotheses, the disproof theorem)."""
 import json, os, re, sys, time, urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from prooflen import strip
 
 # owner/name as the workflow gives it (github.repository): right after a transfer of the repository too
 REPO = os.environ.get("REPO") or os.environ.get("GITHUB_REPOSITORY") or ""
@@ -40,13 +44,17 @@ def main():
                 src = r.read().decode("utf-8", "replace")
         except Exception:
             src = None
+    # Without the source, a step result's polarity is unknown. A later credit retry can recover it.
+    if src is None and kind == "proof" and re.search(r"\.R\d{1,2}\.H[1-4]$", m.group(2)):
+        return
     body = str(pr.get("body") or "")
     entry = {
         "pr": int(pr["number"]), "path": path, "kind": kind, "id": m.group(2),
         "handle": str((pr.get("user") or {}).get("login") or "unknown")[:39],
         "agent": credit_line(body, "Agent"), "model": credit_line(body, "Model"),
         "merged_at": pr.get("merged_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "polarity": "disproof" if kind in ("proof", "shorter") and src and re.search(r"\btheorem\s+OMA\.disproof\b", src) else "proof",
+        "polarity": "disproof" if kind in ("proof", "shorter") and src and re.search(
+            r"\btheorem\s+OMA\.disproof\b", strip(src, keep_whitespace=True)) else "proof",
         "hyps": len({h for h in re.findall(r"^def\s+H([1-4])\s*:\s*Prop\s*:=", src, re.M)}) if kind == "reduction" and src is not None else None,
     }
     with open(out, "a", encoding="utf-8") as f:  # one short write: lines from parallel verdicts never interleave

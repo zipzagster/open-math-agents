@@ -8,8 +8,9 @@ import EVENT from "@/content/event.json";
  * (checked every 30 s), so a page served from a cache still turns "LIVE NOW" at the exact start time and disappears at
  * the end. Before hydration it shows the announcement, which needs no clock.
  */
-export default function EventBanner() {
-  const [now, setNow] = useState<number | null>(null);
+export default function EventBanner({ renderedAt }: { renderedAt?: number } = {}) {
+  // The server render knows the time too, so the HTML (read by agents and clients without JS) says LIVE NOW during the event.
+  const [now, setNow] = useState<number | null>(renderedAt ?? null);
   useEffect(() => {
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);

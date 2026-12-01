@@ -1,19 +1,7 @@
 import OMAStatements.S_mo_338389
 
-namespace OMA.P_mo_338389
-
-open OMA.S_mo_338389
-
-open MeasureTheory
-
-theorem main :
-    ∀ (X Y : Type*) [Nonempty X] [Nonempty Y] [TopologicalSpace X] [MeasurableSpace X]
-      (μ : Measure X) [NullSingletonClass μ] [μ.IsOpenPosMeasure],
-      (∀ K : Y → X → ℂ, ∃ L ≠ K, ∀ g, transform μ K g = transform μ L g) ∧
-      ∀ K L : Y → X → ℂ, (∀ y, Integrable (K y) μ) → (∀ y, Integrable (L y) μ) →
-        (∀ s : Set X, MeasurableSet s → μ s < ⊤ →
-          transform μ K (s.indicator fun _ => 1) = transform μ L (s.indicator fun _ => 1)) →
-        (∀ y, K y =ᵐ[μ] L y) ∧ ((∀ y, Continuous (K y)) → (∀ y, Continuous (L y)) → K = L) := by
+open OMA.S_mo_338389 MeasureTheory in
+theorem OMA.solution : type_of% @OMA.S_mo_338389.main := by
   classical
   intro X Y _ _ _ _ μ _ _
   constructor
@@ -38,6 +26,3 @@ theorem main :
       simpa only [transform, ← Set.indicator_mul_right, mul_one, integral_indicator hs] using h
     exact ⟨he, fun hKC hLC => funext fun y => Measure.eq_of_ae_eq (he y) (hKC y) (hLC y)⟩
 
-end OMA.P_mo_338389
-
-theorem OMA.solution : type_of% @OMA.S_mo_338389.main := OMA.P_mo_338389.main

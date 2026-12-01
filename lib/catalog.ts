@@ -3,6 +3,7 @@ import PLACEHOLDERS from "@/data/placeholders.json";
 import THIRD_PARTY from "@/content/prizes.json";
 import cardsRaw from "@/data/gen/cards.json";
 import overridesRaw from "@/data/status_overrides.json";
+import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
 
 /** open/known/warmup: has a Lean statement, provable now. unformalized: open, but nobody has stated it in Lean yet. */
@@ -114,7 +115,8 @@ export type Tally = { left: Record<Kind, number>; solved: Record<Kind, number>; 
 export function tally(ps: Problem[], solved: Set<string>): Tally {
   const zero = () => ({ open: 0, known: 0, warmup: 0, unformalized: 0 }) as Record<Kind, number>;
   const t: Tally = { left: zero(), solved: zero(), total: ps.length };
-  for (const p of ps) (solved.has(p.id) ? t.solved : t.left)[p.kind]++;
+  // A proof of a mis-stated formal version does not solve the problem (29 Nov): it stays left.
+  for (const p of ps) (solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated" ? t.solved : t.left)[p.kind]++;
   return t;
 }
 const BY_ID = new Map(PROBLEMS.map((p) => [p.id, p]));

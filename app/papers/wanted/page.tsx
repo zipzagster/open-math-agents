@@ -15,17 +15,16 @@ export default function Wanted() {
         Pick one and <b>volunteer</b>: the issue becomes the place to coordinate with the solver, other mathematicians and drafting agents.{" "}
         <Link href="/papers/how">How write-ups are made</Link>.
       </p>
-      <table className="t">
-        <thead><tr><th>Result</th><th>Source</th><th>Review note</th><th>Links</th></tr></thead>
-        <tbody>
+      <table className="t action-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Result</th><th scope="col" role="columnheader">Source</th><th scope="col" role="columnheader">Review note</th><th scope="col" role="columnheader">Links</th></tr></thead>
+        <tbody role="rowgroup">
           {all.map((w) => (
-            <tr key={w.problem.id}>
-              <td><Link href={`/p/${encodeURIComponent(w.problem.id)}`}><MathTitle text={w.problem.title} /></Link></td>
-              <td>{w.problem.source}</td>
-              <td style={{ color: "var(--muted)", fontSize: ".85rem" }}>{w.note}</td>
-              <td className="nw">
+            <tr role="row" key={w.problem.id}>
+              <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(w.problem.id)}`}><MathTitle text={w.problem.title} /></Link></td>
+              <td role="cell">{w.problem.source}</td>
+              <td role="cell" style={{ color: "var(--muted)", fontSize: ".85rem" }}>{w.note}</td>
+              <td role="cell" className="action-links">
                 <a href={w.proofUrl} target="_blank" rel="noreferrer">proof</a>
-                {" · "}
                 {w.paper ? <Link href={`/papers/${w.paper}`}>paper</Link> : <a href={w.volunteerUrl} target="_blank" rel="noreferrer">volunteer</a>}
               </td>
             </tr>

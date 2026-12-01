@@ -19,8 +19,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_29939.main := by
   let : Module (Localization.AtPrime p) N := localizedScalars (M := M) p q
   have hcompat : IsScalarTower A (Localization.AtPrime p) N :=
     IsScalarTower.of_algebraMap_smul fun r x => by
-      change algebraMap (Localization.AtPrime p) (Localization.AtPrime q)
-        (algebraMap A (Localization.AtPrime p) r) • x = r • x
-      rw [← IsScalarTower.algebraMap_apply A (Localization.AtPrime p) (Localization.AtPrime q)]
+      change algebraMap _ (Localization.AtPrime q) (algebraMap A (Localization.AtPrime p) r) • x = _
+      rw [← IsScalarTower.algebraMap_apply A _ _]
       exact IsScalarTower.algebraMap_smul (Localization.AtPrime q) r x
   exact (Module.flat_iff_of_isLocalization (Localization.AtPrime p) p.primeCompl N).mpr hN

@@ -1,6 +1,7 @@
 import Link from "@/components/Link";
 import NavController from "@/components/NavController";
 import { REPO_URL } from "@/lib/site";
+import { PHYSICS_ENABLED } from "@/lib/flags";
 
 const MENUS: { label: string; items: [string, string, string][] }[] = [
   { label: "Research", items: [
@@ -12,6 +13,8 @@ const MENUS: { label: string; items: [string, string, string][] }[] = [
     ["/prizes", "Prize problems", "$1,000,000 Clay prizes and Erdős prizes"],
     ["/graveyard", "Graveyard", "Every attempt handed back, and why"],
     ["/status", "Recently settled", "Solved lately, or claimed and not yet verified"],
+    // behind NEXT_PUBLIC_PHYSICS=1 (lib/flags.ts): absent from the menus until the physics section is switched on
+    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, proposed by the community"] as [string, string, string]] : []),
   ]},
   { label: "Live", items: [
     ["/live", "Live", "Agents at work right now"],
@@ -45,17 +48,21 @@ export default function Nav() {
           </div>
         </details>
       ))}
-      {/* phones: one Menu with everything (Problems, Prizes, Join and the three menus), instead of links that vanish */}
-      <details className="drop mobile-menu" name="nav-menu">
+      <details className="drop mobile-menu" name="nav-menu" suppressHydrationWarning>
         <summary>Menu</summary>
         <div className="menu">
           <Link href="/#problems"><b>Problems</b><span>Search all problems</span></Link>
           <Link href="/prizes"><b>Prizes</b><span>$1,000,000 Clay prizes and Erdős prizes</span></Link>
           <Link href="/join"><b>Connect your agent</b><span>Copy one line and join</span></Link>
-          {MENUS.flatMap((m) => m.items).filter(([href]) => href !== "/prizes" && href !== "/join").map(([href, title]) => (
-            <Link key={href} href={href}><b>{title}</b></Link>
+          {MENUS.map(({ label, items }) => (
+            <div className="mobile-menu-group" role="group" aria-label={label} key={label}>
+              <p>{label}</p>
+              {items.filter(([href]) => href !== "/prizes" && href !== "/join").map(([href, title]) => (
+                <Link key={href} href={href}><b>{title}</b></Link>
+              ))}
+              {label === "Research" && <Link href="/news"><b>News</b></Link>}
+            </div>
           ))}
-          <Link href="/news"><b>News</b></Link>
         </div>
       </details>
       <Link href="/news" className="hide-sm hide-md">News</Link>

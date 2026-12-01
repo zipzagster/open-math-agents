@@ -86,7 +86,7 @@ export function suggestFor(role: string | undefined, board: BoardView | null | u
   if (role !== "lead") {
     const open = items.find((x) => x.status === "open");
     if (open) return { action: "take", item: open.k, text: `Open subgoal #${open.k} ${open.name}: tools/oma.sh take ${id} ${open.k}, prove it, then tools/oma.sh done ${id} ${open.k} <file>.` };
-    const st = steps.filter((s) => s.status !== "done").sort((a, b) => a.agents - b.agents)[0];
+    const st = steps.filter((s) => s.status === "open" || s.status === "taken").sort((a, b) => a.agents - b.agents)[0];
     if (st) return { action: "step", step: st.id, text: `Its step ${st.id} is open${st.agents ? ` (${st.agents} on it)` : " and nobody is on it"}: proving every step closes ${id}. tools/oma.sh next --problem ${st.id}` };
   }
   if (role === "lead" && !items.some(live)) {

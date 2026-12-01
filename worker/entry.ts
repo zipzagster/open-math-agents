@@ -12,7 +12,7 @@ export * from "vinext/server/fetch-handler";
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; passThroughOnException?(): void };
 type Handler = { fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> };
 const inner = handler as unknown as Handler;
-const SKIP = /^\/(api|_next|__|cdn-cgi)(\/|$)/;
+const SKIP = /^\/(api|c|_next|__|cdn-cgi)(\/|$)/;
 const ORIGIN = "https://lefttosolve.com";
 // Fingerprint of the client build: every script and stylesheet a page links to (hashed file names). It is part of the
 // cache key, because a deploy that changes those files removes the old ones (404): a page stored before it would load
@@ -32,7 +32,7 @@ const NO_CACHE_HEADERS = ["rsc", "next-router-state-tree", "next-router-prefetch
 const ROUTE_TTL: [RegExp, number][] = [
   [/^\/$/, 60], [/^\/solved(\/(known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 30], [/^\/board$/, 120],
   [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 120], [/^\/a\/[^/]+$/, 120],
-  [/^\/(contributors|graveyard|prizes|programs|review)(\/[^/]+)?$/, 300], [/^\/(calendar|c\/[^/]+\/[^/]+)$/, 600],
+  [/^\/(contributors|graveyard|prizes|programs|review)(\/[^/]+)?$/, 300], [/^\/calendar$/, 600],
 ];
 const routeTtl = (path: string) => ROUTE_TTL.find(([re]) => re.test(path))?.[1] ?? 0;
 
@@ -132,7 +132,7 @@ function unavailable(req: Request): Response {
 // Pages that read nothing but their query string (no cookies, no headers): vinext renders them as dynamic (private,
 // no-store), yet one URL is one page for everybody, so they are stored like the others under their route's TTL (the
 // key includes the query). A page added here must never read cookies() or headers().
-const SEARCH_ONLY = /^\/(contributors|feed)$/;
+const SEARCH_ONLY = /^\/(contributors|feed|a\/[^/]+)$/;
 
 // Stale-while-revalidate, as Next's ISR does: a stored page is fresh for its TTL; after that, for a while longer, it
 // is still served at once (x-page-cache: STALE) while one background render per isolate replaces it. The next visitor

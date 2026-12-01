@@ -1,6 +1,8 @@
 import OMAStatements.S_oeis_a258173
 import Mathlib
 
+open OMA.S_oeis_a258173
+
 namespace OMA.S_oeis_a258173
 
 lemma walk_zero_false (h : ℕ) : walk 0 h false = 1 := by
@@ -34,9 +36,9 @@ lemma walk_true_eq (u : ℕ) : ∀ h : ℕ, walk u (h + 1) true = table u h := b
 end OMA.S_oeis_a258173
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a258173.main := by
-  refine ⟨by simp [OMA.S_oeis_a258173.a, OMA.S_oeis_a258173.walk], ?_⟩
+  refine ⟨by simp [a, walk], ?_⟩
   intro n hn
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  simp only [OMA.S_oeis_a258173.a, Nat.add_sub_cancel]
-  rw [OMA.S_oeis_a258173.walk]
-  exact OMA.S_oeis_a258173.walk_true_eq k 0
+  simp only [a, Nat.add_sub_cancel]
+  rw [walk]
+  exact walk_true_eq k 0

@@ -38,6 +38,9 @@ async function h(req: Request) {
     throw e;
   }
   if (r.error) return json(r, 404);
+  if (r.stop && r.status === "refuted_reduction") {
+    return json({ ...r, hint: "A hypothesis on this reduction branch was disproved. Pick another approach." }, 410);
+  }
   if (r.stop) return json(r, 410);
   // Same rule when the database says which problem the lease is on (supabase/pending-review/026): covers tools that do
   // not pass ?problem=. Until 026 is applied, r.problem is absent and nothing changes.

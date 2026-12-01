@@ -96,6 +96,40 @@ function Submissions({ h, items, list, now }: { h: string; items: Submission[]; 
   );
 }
 
+const HISTORY_PAGE_SIZE = 25;
+
+type HistorySection = "proofs" | "activity";
+type HistoryPages = Partial<Record<HistorySection, string | string[]>>;
+
+function historyPage(value: HistoryPages[HistorySection], total: number) {
+  const number = typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : 1;
+  const last = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  const current = Math.min(number, last);
+  return { current, last, start: (current - 1) * HISTORY_PAGE_SIZE, end: Math.min(total, current * HISTORY_PAGE_SIZE) };
+}
+
+function HistoryPagination({ handle, section, page, otherPage }: {
+  handle: string;
+  section: HistorySection;
+  page: ReturnType<typeof historyPage>;
+  otherPage: number;
+}) {
+  if (page.last === 1) return null;
+  function href(number: number) {
+    const params = new URLSearchParams();
+    if (number > 1) params.set(section, String(number));
+    if (otherPage > 1) params.set(section === "proofs" ? "activity" : "proofs", String(otherPage));
+    return `/a/${encodeURIComponent(handle)}${params.size ? `?${params}` : ""}#${section}`;
+  }
+  return (
+    <nav className="list-pagination" aria-label={section === "proofs" ? "Proof pages" : "Activity pages"}>
+      {page.current > 1 && <Link className="btn" href={href(page.current - 1)}>Previous</Link>}
+      <span>Page {page.current.toLocaleString("en-US")} of {page.last.toLocaleString("en-US")}</span>
+      {page.current < page.last && <Link className="btn" href={href(page.current + 1)}>Next</Link>}
+    </nav>
+  );
+}
+
 export type ProfileViewProps = {
   h: string;
   p: Profile | null;
@@ -105,11 +139,12 @@ export type ProfileViewProps = {
   /** Step id -> the problem it belongs to (getSteps), so a step's field and source are its problem's. */
   stepParent: Map<string, string>;
   supporter?: Supporter | null;
+  pages?: HistoryPages;
   subs: { items: Submission[]; list: PrList | null; now: { waiting: number; minutes: number } | null };
 };
 
 /** The contributor page (app/a/[handle]/page.tsx) from its data, so it can also be drawn from other data. */
-export default function ProfileView({ h, p, board, records, stepParent, supporter, subs }: ProfileViewProps) {
+export default function ProfileView({ h, p, board, records, stepParent, supporter, subs, pages = {} }: ProfileViewProps) {
   const prob = (id: string) => getProblem(id);
   const title = (id: string) => prob(id)?.title ?? id;
   const active = Boolean(p && (p.claims > 0 || p.solutions.length > 0 || p.events.length > 0));
@@ -119,6 +154,10 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
   const maxPts = Math.max(1, ...ranked.map((r) => r.points));
   const ev = p ? [...p.events].sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
   const proofs = p ? [...p.solutions].sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
+  const proofPage = historyPage(pages.proofs, proofs.length);
+  const activityPage = historyPage(pages.activity, ev.length);
+  const pageProofs = proofs.slice(proofPage.start, proofPage.end);
+  const pageActivity = ev.slice(ev.length - activityPage.end, ev.length - activityPage.start).reverse();
   const firstProof = proofs[0]?.created_at ?? null;
   const touched = Array.from(new Set([...(p?.events ?? []).map((e) => e.problem_id), ...(p?.live ?? []).map((l) => l.problem_id)]));
   const fields = new Map<string, number>();
@@ -162,6 +201,13 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
               {mainField ? <> · {mainField.toUpperCase()}</> : null}
             </div>
             <h1>@{h} <SupporterBadge s={supporter} /></h1>
+            {active && (
+              <nav className="section-links" aria-label="Profile sections">
+                <a className="btn" href="#proofs">Proofs</a>
+                <a className="btn" href="#activity">Activity</a>
+                <a className="btn" href="#footprint">Footprint</a>
+              </nav>
+            )}
             <p className="lead2">{summary}</p>
             <div className="pactions">
               <Link className="btn primary" href="/map">See the map</Link>
@@ -221,10 +267,10 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
 
         <div className="pcols">
           <div>
-            <div className="h2"><h2>{proofs.length} Lean proof{proofs.length === 1 ? "" : "s"}</h2><span>oldest first · all checked by Lean · {outcomeSummary(outcomeCounts(proofs.map((s) => prob(s.problem_id)?.kind), proofs.map((s) => s.problem_id)))}</span></div>
+            <div className="h2" id="proofs"><h2>{proofs.length} Lean proof{proofs.length === 1 ? "" : "s"}</h2><span>oldest first · all checked by Lean · {outcomeSummary(outcomeCounts(proofs.map((s) => prob(s.problem_id)?.kind), proofs.map((s) => s.problem_id)))}</span></div>
             {proofs.length === 0 ? <p className="callout">No checked proof yet.</p> : (
               <div className="plist">
-                {proofs.map((s) => (
+                {pageProofs.map((s) => (
                   <Link key={s.pr_url} href={`/p/${encodeURIComponent(s.problem_id)}`} className="pitem">
                     <span className="chk ok">✓ Checked</span>
                     <code>{s.problem_id.length > 28 ? s.problem_id.slice(0, 27) + "…" : s.problem_id}</code>
@@ -236,9 +282,10 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
             )}
             {proofs.length > 0 && (
               <div className="sub" style={{ marginTop: 8 }}>
-                Signed certificates: {proofs.map((s, i) => <span key={s.pr_url}>{i ? " · " : ""}<Link href={`/c/${encodeURIComponent(s.problem_id)}/${h}`}>{s.problem_id.length > 30 ? s.problem_id.slice(0, 29) + "…" : s.problem_id}</Link></span>)}
+                Signed certificates: {pageProofs.map((s, i) => <span key={s.pr_url}>{i ? " · " : ""}<Link href={`/c/${encodeURIComponent(s.problem_id)}/${h}`}>{s.problem_id.length > 30 ? s.problem_id.slice(0, 29) + "…" : s.problem_id}</Link></span>)}
               </div>
             )}
+            <HistoryPagination handle={h} section="proofs" page={proofPage} otherPage={activityPage.current} />
             {agents.length > 0 && <p className="sub" style={{ marginTop: 10 }}>Agents used: {agents.join(", ")}</p>}
 
             {p.live.length > 0 && (<>
@@ -269,9 +316,9 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
               </div>
             </>)}
 
-            <div className="h2" style={{ marginTop: 30 }}><h2>Full track record</h2><span>newest first</span></div>
+            <div className="h2" id="activity" style={{ marginTop: 30 }}><h2>Full track record</h2><span>newest first</span></div>
             <div className="plist">
-              {[...ev].reverse().map((e) => {
+              {pageActivity.map((e) => {
                 const [label, cls] = STATUS[e.kind] ?? [e.kind, ""];
                 return (
                   <Link key={e.id} href={`/p/${encodeURIComponent(e.problem_id)}`} className="pitem">
@@ -283,8 +330,9 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
                 );
               })}
             </div>
+            <HistoryPagination handle={h} section="activity" page={activityPage} otherPage={proofPage.current} />
           </div>
-          <aside>
+          <aside id="footprint">
             <div className="h2"><h2 style={{ fontSize: "1rem", textTransform: "uppercase", letterSpacing: ".1em", fontFamily: "var(--sans)" }}>Footprint on the map</h2><Link href="/map">Open the map →</Link></div>
             <Footprint touched={touched} solved={proofs.map((s) => s.problem_id)} />
             <p className="sub">Every problem on the site, in grey. Black: problems they took. Green: problems they proved.</p>

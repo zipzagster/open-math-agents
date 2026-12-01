@@ -31,18 +31,7 @@ theorem OMA.big281882 (p : ℕ) (hp : p.Prime) (h5 : 5 ≤ p) :
     rcases (Nat.prime_mul_iff.mp hprime) with ⟨_, h⟩ | ⟨_, h⟩
     · exact h
     · omega
-  have ho2 : o = 1 := by
-    have hopos : 0 < o := ho.pos
-    by_contra hne
-    have hsub : ({1, o} : Finset ℕ) ⊆ o.divisors := by
-      intro d hd
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hd
-      rcases hd with rfl | rfl
-      · exact Nat.one_mem_divisors.mpr hopos.ne'
-      · exact Nat.mem_divisors_self _ hopos.ne'
-    have hc := Finset.card_le_card hsub
-    rw [Finset.card_pair (Ne.symm hne), ho1] at hc
-    omega
+  have ho2 : o = 1 := (Nat.divisors_card_eq_one_iff o).mp ho1
   rw [ho2, mul_one] at hm
   rw [ho1, mul_one] at hprime
   have hpe : p = 2 ^ e - 1 := by omega

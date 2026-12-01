@@ -1,5 +1,4 @@
 import OMAStatements.S_wp_pillai_s_conjecture
-
 /-!
 Disproof of the statement as formalized (statement loophole, not Pillai's conjecture itself).
 
@@ -23,14 +22,7 @@ theorem not_main : ¬ (type_of% @OMA.S_wp_pillai_s_conjecture.main) := by
     Set.infinite_range_of_injective hinj
   apply hinf
   apply hfin.subset
-  rintro _ ⟨k, rfl⟩
-  refine ⟨?_, ?_, ?_⟩
-  · show (0 : ℤ) < (k : ℤ) + 1
-    omega
-  · show (0 : ℤ) < 1
-    norm_num
-  · simp
-
+  grind
 end OMA.Proof_wp_pillai_s_conjecture
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_wp_pillai_s_conjecture.main) :=

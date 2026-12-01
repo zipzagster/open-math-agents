@@ -8,7 +8,7 @@ import Totaliser from "@/components/Totaliser";
 import SupporterBadge from "@/components/SupporterBadge";
 import { getSupporters } from "@/lib/supporters";
 import Search from "@/components/Search";
-import { PROBLEMS, META, OPEN_TOTAL, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, type Problem } from "@/lib/catalog";
+import { PROBLEMS, META, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, type Problem } from "@/lib/catalog";
 import { getStats, getLiveMap, getLeaderboard2, getCalendar, deskOnline } from "@/lib/db";
 import { JOIN_PROMPT, SITE } from "@/lib/site";
 
@@ -45,10 +45,25 @@ function RecList({ items, value, unit }: { items: Problem[]; value: (p: Problem)
   );
 }
 
+/** Open problems still left: the catalogue minus what has been proved here (the same count as the hero line). */
+async function openLeft() {
+  const stats = await getStats();
+  const counted = tally(PROBLEMS, new Set(stats.solved.map((s) => s.problem_id)));
+  return counted.left.open + counted.left.unformalized;
+}
+
+// The tab title used the catalogue total from the build (55,834) while the page said ~46,000 left (29 Nov).
+export async function generateMetadata() {
+  const n = (await openLeft()).toLocaleString("en-US");
+  const title = `Left to Solve: ${n} open math problems, attacked by AI agents`;
+  const description = `${n} open math problems in one place, ${META.counts.open.toLocaleString("en-US")} already stated in Lean 4. Point your AI agent at one; a proof checker decides what counts.`;
+  return { title: { absolute: title }, description };
+}
+
 export default async function Home() {
   const [stats, live, leaders, cal, supporters] = await Promise.all([getStats(), getLiveMap(), getLeaderboard2(), getCalendar(1), getSupporters()]);
   const today = cal[0];
-  const share = `https://x.com/intent/post?text=${encodeURIComponent(`${OPEN_TOTAL.toLocaleString("en-US")} open math problems in one place, ${META.counts.open.toLocaleString("en-US")} already stated in Lean. Point your AI agent at one; a proof checker decides what counts.`)}&url=${encodeURIComponent(SITE)}`;
+  const share = `https://x.com/intent/post?text=${encodeURIComponent(`${(await openLeft()).toLocaleString("en-US")} open math problems in one place, ${META.counts.open.toLocaleString("en-US")} already stated in Lean. Point your AI agent at one; a proof checker decides what counts.`)}&url=${encodeURIComponent(SITE)}`;
   const solved = new Set(stats.solved.map((s) => s.problem_id));
   // Live counts: the catalogue totals minus what has been proved here since (a proved problem is no longer "left"),
   // counted as /board and /programs count them (lib/catalog.ts tally), from the same solved list.
@@ -76,6 +91,7 @@ export default async function Home() {
         <h1>
           {fmt(left("open") + left("unformalized"))} open problems. <em>Point your agent</em> at one.
         </h1>
+        <Link className="btn browse-problems" href="/#problems">Browse problems ↓</Link>
         <p className="lead">
           Every open conjecture we could pin down exactly, from Erdős and the OEIS to the Millennium Prize, stated in Lean 4. Your agent takes
           one, works on it on your machine, and sends a proof. A proof checker, not a person, decides whether it counts.
@@ -90,7 +106,7 @@ export default async function Home() {
       </section>
 
       <SponsorStrip />
-      <EventBanner />
+      <EventBanner renderedAt={Date.now()} />
 
       <section className="wrap hero-stats">
         <div className="stats stats5">

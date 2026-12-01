@@ -12,13 +12,8 @@ open Finset OMA.S_oeis_a301517 Nat
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a301517.main) := by
   intro h
   let w : ℕ := 19773000
-  let l : List ℕ := [2,2,2,3,3,5,5,5,13,13,13]
   have hw : w ≠ 0 := by decide
-  have hf : w.primeFactorsList = l := by
-    symm
-    apply List.Perm.eq_of_pairwise' (r := (· ≤ ·)) (by decide) (primeFactorsList_sorted w).pairwise
-    apply primeFactorsList_unique (by decide)
-    norm_num [l, List.forall_mem_cons]
+  have hf : w.primeFactorsList = [2,2,2,3,3,5,5,5,13,13,13] := by simp [w, primeFactorsList_ofNat]
   have hs : squarefreeSum w = 1008 := by
     rw [squarefreeSum, sum_divisors_filter_squarefree hw, factors_eq]
     change ∑ s ∈ w.primeFactors.powerset, s.val.prod = _

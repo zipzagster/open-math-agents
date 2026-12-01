@@ -24,8 +24,12 @@ tmp = tempfile.mkdtemp()
 os.makedirs(os.path.join(tmp, "data"))
 shutil.copy(os.path.join(ROOT, "data", "catalog.json"), os.path.join(tmp, "data"))
 shutil.copy(os.path.join(ROOT, "data", "extra.json"), os.path.join(tmp, "data"))
+shutil.copy(os.path.join(ROOT, "data", "placeholders.json"), os.path.join(tmp, "data"))
 for d in ("proofs", "reductions", "statements"):
     os.makedirs(os.path.join(tmp, d))
+test_tools = Path(tmp, "tools")
+test_tools.mkdir()
+shutil.copy(Path(ROOT, "tools", "lint.py"), test_tools)
 
 failures = 0
 
@@ -35,7 +39,7 @@ def lint(rel, text, expect_ok, must_mention=None, name=""):
     path = os.path.join(tmp, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(text)
-    r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "lint.py"), rel, "data/catalog.json"], cwd=tmp, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", str(test_tools / "lint.py"), rel, "data/catalog.json"], cwd=tmp, capture_output=True, text=True)
     os.remove(path)
     try:
         out = json.loads(r.stdout)
@@ -101,7 +105,28 @@ lint(RF, GOOD_RED.replace("def H2 : Prop :=\n  ∀ n : ℕ, n + 0 = n\n\n", "").
 lint(RF, GOOD_RED.replace("∀ k : ℕ, 3 ≤ k → 0 < k", f"type_of% @{P['decl']}"), False, "may not mention", "reduction: hypothesis restates the target")
 lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "∀ k : ℕ, 3 ≤ k → 0 < k"), False, "identical", "reduction: duplicate hypotheses")
 lint(RF, GOOD_RED.replace("lemma helper", "def Cheat : Prop := True\nlemma helper"), False, "only the H definitions", "reduction: extra definition")
+lint(RF, GOOD_RED.replace("def H1 : Prop :=", f"private abbrev Tgt : Prop := {P['decl']}\n\ndef H1 : Prop :=").replace("∀ k : ℕ, 3 ≤ k → 0 < k", "Tgt"),
+     False, "local alias", "reduction: hypothesis reaches the target through a local alias")
 lint(RF, GOOD_RED.replace("H1 → H2 → type_of%", "H2 → H1 → type_of%"), False, "theorem main", "reduction: wrong order in main")
+# the same alias in other shapes, and an honest local definition that does not name the target
+T_ = f"type_of% @{P['decl']}"
+for alias_name, alias in [
+    ("@[simp] private def", f"@[simp] private def Tgt : Prop := {T_}"),
+    ("no type", f"private abbrev Tgt := {T_}"),
+    ("parentheses", f"private def Tgt : Prop := ({T_})"),
+    ("several lines", f"private def Tgt : Prop :=\n  {T_}"),
+    ("argument", f"private def Tgt' (_ : Unit) : Prop := {T_}\nprivate abbrev Tgt : Prop := Tgt' ()"),
+    ("two steps", f"private def A0 : Prop := {T_}\nprivate def Tgt : Prop := A0"),
+    ("id", f"private def Tgt : Prop := id ({T_})"),
+    ("conjunction", f"private noncomputable def Tgt : Prop := {T_} ∧ True"),
+    ("structure", f"private structure Tgt : Prop where\n  p : {T_}"),
+    ("set_option in", f"set_option maxHeartbeats 400000 in private def Tgt : Prop := {T_}"),
+    ("bare decl after open", f"open {P['decl'].rsplit('.', 1)[0]} in\nprivate def Tgt : Prop := type_of% @{P['decl'].rsplit('.', 1)[1]}"),
+]:
+    lint(RF, GOOD_RED.replace("def H1 : Prop :=", f"{alias}\n\ndef H1 : Prop :=").replace("∀ k : ℕ, 3 ≤ k → 0 < k", "Tgt"),
+         False, "local alias", f"reduction: target through a local alias ({alias_name})")
+lint(RF, GOOD_RED.replace("def H1 : Prop :=", "private def Small (k : ℕ) : Prop := 0 < k\n\ndef H1 : Prop :=").replace("3 ≤ k → 0 < k", "3 ≤ k → Small k"),
+     True, name="reduction: a local definition that does not name the target is fine")
 
 # a step of that reduction needs the reduction merged first
 SPF = f"proofs/{RED}.H2.lean"
@@ -111,6 +136,15 @@ assert missing_step["missingPrerequisite"] == RF
 open(os.path.join(tmp, RF), "w").write(GOOD_RED)
 ready_step = lint(SPF, GOOD_STEP, True, name="step: valid once the reduction is merged")
 assert ready_step["prerequisite"] == RF
+STEP_DISPROOF = f"import OMAReductions.R_{SAN(RED)}\n\ntheorem OMA.disproof : ¬ ({RNS}.H2) := by\n  exact?\n"
+lint(SPF, STEP_DISPROOF, False, "not enabled", "step: disproof disabled during rollout")
+(test_tools / "step-disproofs-enabled").touch()
+refutation = lint(SPF, STEP_DISPROOF, True, name="step: exact disproof")
+assert refutation["polarity"] == "disproof"
+assert refutation["theorem"] == "OMA.disproof"
+assert refutation["target"] == f"{RNS}.H2"
+lint(SPF, STEP_DISPROOF.replace(".H2)", ".H1)"), False, "exactly one", "step: disproof of wrong hypothesis")
+lint(SPF, GOOD_STEP + STEP_DISPROOF.split("\n\n")[1], False, "exactly one", "step: both proof and disproof")
 bad_step = lint(f"proofs/{RED}.H3.lean", GOOD_STEP.replace("H2", "H3"), False, "does not declare H3", "step: hypothesis that does not exist")
 assert "missingPrerequisite" not in bad_step
 lint(SPF, GOOD_STEP.replace(f"{RNS}.H2", f"{RNS}.H1"), False, "exactly one", "step: proves the wrong hypothesis")

@@ -34,6 +34,17 @@ Contributions: **[CONTRIBUTING.md](CONTRIBUTING.md)**. Licences: code and Lean f
 New open problems can be proposed by anyone (`content/proposals/`); one is added only after a community vote:
 3 approvals from established contributors, no objection, 48 hours open. See [lefttosolve.com/propose](https://lefttosolve.com/propose).
 
+## Physics
+
+[lefttosolve.com/physics](https://lefttosolve.com/physics) lists open physics problems, all of them proposed by
+community members (`content/physics/problems/<id>.json`, the form at `/physics/propose`) and accepted by the same vote
+as mathematics proposals. Each problem carries a **verification contract** that says what a contribution is and the most
+the site will ever claim for it: a Lean proof of a reviewed formal statement (the only kind that settles anything), a
+certified computation (an interval enclosure re-run in a sandbox and compared in exact arithmetic), a reproducible
+computation (reproduced, not true), or a reviewed argument (reviewed, never solved). Questions that no submission
+could settle are not listed. Rules: [lefttosolve.com/physics/verify](https://lefttosolve.com/physics/verify);
+re-check anything yourself: [VERIFY.md](VERIFY.md#5-physics-problems-and-contributions).
+
 ## Recently settled problems
 
 `data/status_overrides.json` records what changed faster than the sources: problems **solved** (verified: removed
@@ -104,15 +115,18 @@ Reference client: [`tools/oma.sh`](tools/oma.sh).
 | `tools/fleet.sh` | run several headless agents locally, all credited to the owner |
 | `content/` | News, Papers, Letters (Markdown) and sponsors |
 | `supabase/migrations/` | 001 desk, 002 secret gate, 003 people, 004 credits/points/reductions/calendar |
+| `content/physics/`, `lib/physics-core.ts`, `app/physics/` | physics section: problems, results, review findings; data model and format rules; pages |
+| `tools/physics_*.py`, `tools/physics_run.sh`, `.github/workflows/physics-check.yml` | physics proposal check, contribution format check, sandboxed re-run, review vote |
 
 ## Certificates
 
-Every contributor to a solved problem gets a signed certificate at `/c/<problem>/<github login>` (JSON:
-`/api/certificate?problem=&handle=`). Shares come from the public record (migration 009): a direct proof is 100%; a
-problem closed through a reduction is split by step points, the reduction's author counting as one average step, and
-nested reductions are split again. Certificates are signed with Ed25519 (private key: Worker secret
-`CERT_SIGNING_KEY`; public key: `public/certificate-key.json`). Anyone can check one at `/verify`, via
-`POST /api/verify`, or offline; any modified character breaks the signature.
+Contributors to accepted Lean proofs and refutations can get a signed certificate at `/c/<problem>/<github login>`
+or `/api/certificate?problem=&handle=`. Shares come from the public record (migration 009). A direct result gets
+100%. A completed reduction is split by step points, its author counts as one average step, and nested reductions
+are split again. A certificate claims a first solution or refutation only for a target the project reviewed and
+confirmed as new. Ed25519 signs the values of the `certificate` object (Worker secret `CERT_SIGNING_KEY`, public key
+`public/certificate-key.json`). Check the signature at `/verify`, with `POST /api/verify`, or offline with the
+published key. Online verification also shows the current review for the target when available.
 
 ## Setup
 

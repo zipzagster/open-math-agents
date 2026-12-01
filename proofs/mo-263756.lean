@@ -5,16 +5,10 @@ open Finset OMA.S_mo_263756
 
 private theorem geom_invariant (N k r : ℕ) (ω : ℂ) (hw : IsPrimitiveRoot ω N) :
     (ω ^ k) ^ r * (∑ j ∈ range N, ω ^ (j * r)) = ∑ j ∈ range N, ω ^ (j * r) := by
-  have hpow : (ω ^ r) ^ N = 1 := by
-    rw [← pow_mul, Nat.mul_comm, pow_mul, hw.pow_eq_one, one_pow]
   by_cases he : ω ^ r = 1
-  · have hh : (ω ^ k) ^ r = 1 := by
-      rw [← pow_mul, Nat.mul_comm, pow_mul, he, one_pow]
-    simp [hh]
-  · have hz : (∑ j ∈ range N, (ω ^ r) ^ j) = 0 := by
-      have h := geom_sum_mul (ω ^ r) N
-      rw [hpow, sub_self] at h
-      exact (mul_eq_zero.mp h).resolve_right (sub_ne_zero.mpr he)
+  · simp [pow_right_comm ω k r, he]
+  · have hz := geom_sum_eq he N
+    rw [pow_right_comm ω r N, hw.pow_eq_one, one_pow, sub_self, zero_div] at hz
     simp only [← pow_mul, Nat.mul_comm r] at hz
     simp [hz]
 private theorem den_rescale (N k : ℕ) (ω : ℂ) (hw : IsPrimitiveRoot ω N) :
@@ -35,10 +29,8 @@ private theorem den_inv_rescale (N k : ℕ) (ω : ℂ) (hN : 0 < N)
     PowerSeries.rescale (ω ^ k) ((denominator N k ω)⁻¹) = (denominator N k ω)⁻¹ := by
   have hc : PowerSeries.constantCoeff (denominator N k ω) ≠ 0 := by rw [den_const N k ω hN]; norm_num
   apply (PowerSeries.eq_inv_iff_mul_eq_one hc).mpr
-  calc
-    _ = PowerSeries.rescale (ω ^ k) ((denominator N k ω)⁻¹ * denominator N k ω) := by
-      rw [map_mul, den_rescale N k ω hw]
-    _ = 1 := by rw [PowerSeries.inv_mul_cancel _ hc, map_one]
+  simpa only [map_mul, den_rescale N k ω hw, map_one] using
+    congrArg (PowerSeries.rescale (ω ^ k)) (PowerSeries.inv_mul_cancel _ hc)
 
 theorem OMA.solution : type_of% @OMA.S_mo_263756.main := by
   intro N k hN hk ω hw z n

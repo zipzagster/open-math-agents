@@ -1,15 +1,11 @@
 import OMAReductions.R_Erdos366_erdos_366_variants_weaker_R4
 
-/-! If a prime does not divide A, cancel A² before multiplying the divisibilities in Y. -/
+/-! Algebraic proof via (A ^ 3 * Y ^ 2) ^ 2 = (A ^ 2 * Y) ^ 3 * Y (no prime case split). -/
+-- Credit: @dynamicwebpaige
 
 theorem OMA.solution : OMA.R_Erdos366_erdos_366_variants_weaker_R4.H1 := by
   intro A Y hA hY h p hp
-  obtain ⟨prime, hd, _⟩ := Nat.mem_primeFactors.mp hp
-  by_cases hpa : p ∣ A
-  · exact dvd_mul_of_dvd_left (pow_dvd_pow_of_dvd hpa 3) _
-  have hpy : p ∣ Y := prime.dvd_of_dvd_pow
-    ((prime.dvd_mul.mp hd).resolve_left fun ha => hpa (prime.dvd_of_dvd_pow ha))
-  have hd2 := h p (prime.mem_primeFactors (hpy.mul_left (A ^ 2)) (by positivity))
-  have hy2 := ((prime.coprime_iff_not_dvd.mpr hpa).pow 2 2).dvd_of_dvd_mul_left hd2
-  rw [pow_succ, pow_two Y]
-  exact dvd_mul_of_dvd_right (mul_dvd_mul hy2 hpy) _
+  obtain ⟨q, d, _⟩ := Nat.mem_primeFactors.mp hp
+  have h2 := h p (q.mem_primeFactors (q.dvd_of_dvd_pow (n := 2) (d.trans ⟨A, by ring⟩)) (by positivity))
+  exact (Nat.pow_dvd_pow_iff (by decide : 2 ≠ 0)).mp
+    (dvd_trans ⟨1, by ring⟩ ((pow_dvd_pow_of_dvd h2 3).trans ⟨Y, by ring⟩))

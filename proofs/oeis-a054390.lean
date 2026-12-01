@@ -34,10 +34,7 @@ private theorem selection_preserves {ι : Type*} [Fintype ι] [DecidableEq ι]
     (w : ι → ℕ) (s : Finset (ι × Bool)) :
     distinctWeight w s = boundedWeight w (selectionEquiv s) := by
   unfold distinctWeight boundedWeight
-  have sum_slots (f : ι × Bool → ℕ) :
-      ∑ p ∈ s, f p = ∑ p : ι × Bool, if p ∈ s then f p else 0 := by
-    rw [Finset.sum_ite_mem, Finset.univ_inter]
-  rw [sum_slots, Fintype.sum_prod_type]
+  conv_lhs => rw [← Finset.univ_inter s, ← Finset.sum_ite_mem, Fintype.sum_prod_type]
   apply Finset.sum_congr rfl
   intro i _
   rw [Fintype.sum_bool]
@@ -47,8 +44,5 @@ private theorem selection_preserves {ι : Type*} [Fintype ι] [DecidableEq ι]
     simp [finTwoEquiv, h₁, h₂]
   omega
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a054390.main := by
-  intro n
-  refine Fintype.card_congr (selectionEquiv.subtypeEquiv ?_).symm
-  intro s
-  rw [selection_preserves]
+theorem OMA.solution : type_of% @OMA.S_oeis_a054390.main := fun _ =>
+  Fintype.card_congr (selectionEquiv.subtypeEquiv fun _ => by rw [selection_preserves]).symm

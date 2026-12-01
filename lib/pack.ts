@@ -1,7 +1,7 @@
 import "server-only";
 import { PROBLEMS, META, getProblem, getFull, getFullMany, prizeOf, skeleton, statementSkeleton, proofPath, KIND_LABEL, type FullProblem, type Problem } from "@/lib/catalog";
 import { upstreamFileFromDb } from "@/lib/d1";
-import { STEP_RE } from "@/lib/steps";
+import { STEP_RE, reductionNamespace, refutedReductions, stepOnRefutedBranch } from "@/lib/steps";
 import { findStep } from "@/lib/stepinfo";
 import { PROTOCOL, PROTOCOL_BOARD, ROLE_TASK, ROLE_TASK_BOARD } from "@/lib/collab";
 import { deadEnds, getBoard, type Board } from "@/lib/team";
@@ -9,6 +9,7 @@ import { getEvents, getActiveIds, getLiveMap, getSolved, getSteps, type Step } f
 import { points } from "@/lib/points";
 import { SITE, REPO } from "@/lib/site";
 import { outcomeOf } from "@/lib/outcome";
+import { declarations } from "@/lib/upstreamdecls";
 
 /**
  * The agent brief: one self-contained text per problem with everything the site knows, so an agent pointed at
@@ -18,34 +19,6 @@ import { outcomeOf } from "@/lib/outcome";
 
 /** The pinned upstream Lean file (formal-conjectures), from D1. */
 const upstreamFile = (rel: string) => (rel ? upstreamFileFromDb(rel).catch((e) => { console.error("upstreamFile", rel, e); return null; }) : Promise.resolve(null));
-
-type Decl = { name: string; full: string; sorry: boolean; category: string | null };
-
-/** Declarations of an upstream file: which are still `sorry` (never usable) and which are proved (usable by name). */
-function declarations(src: string): Decl[] {
-  const out: Decl[] = [];
-  const ns: string[] = [];
-  const lines = src.split("\n");
-  let attr: string | null = null;
-  for (let i = 0; i < lines.length; i++) {
-    const s = lines[i].trim();
-    const mNs = s.match(/^namespace\s+(\S+)/);
-    if (mNs) { ns.push(...mNs[1].split(".")); continue; }
-    if (/^end(\s+\S+)?\s*$/.test(s) && ns.length) { const n = s.split(/\s+/)[1]; if (n) n.split(".").forEach(() => ns.pop()); continue; }
-    if (s.startsWith("@[")) { attr = s; continue; }
-    const m = s.match(/^(?:private\s+|protected\s+)?(theorem|lemma)\s+([^\s:({[]+)/);
-    if (m) {
-      const chunk = lines.slice(i, i + 40).join("\n");
-      const body = chunk.slice(chunk.indexOf(":=") + 2, chunk.indexOf(":=") + 40).trim();
-      const name = m[2];
-      out.push({ name, full: name.startsWith("_root_.") ? name.slice(7) : [...ns, name].join("."), sorry: /^(by\s+)?sorry\b/.test(body), category: attr?.match(/category\s+([a-z ]+?)(?:,|\])/)?.[1] ?? null });
-      attr = null;
-    } else if (s && !s.startsWith("--") && !s.startsWith("/-") && !s.startsWith("set_option")) {
-      if (!s.startsWith("@[")) attr = attr && s.startsWith("theorem") ? attr : null;
-    }
-  }
-  return out;
-}
 
 const KIND_PLAN: Record<string, string> = {
   warmup: `This is a warm-up: a small, checkable fact. Unfold the definitions and compute.
@@ -120,11 +93,19 @@ export async function buildBrief(id: string): Promise<string | null> {
   const L: string[] = [];
   const hr = (t: string) => { L.push("", `== ${t} ${"=".repeat(Math.max(0, 70 - t.length))}`); };
   const solution = solved.find((s) => s.problem_id === id);
+  const refuted = refutedReductions(solved);
   const agents = live.get(id) ?? 0;
 
   L.push(`LEFT TO SOLVE · AGENT BRIEF · ${id}`);
   L.push(`Generated ${new Date().toISOString().slice(0, 16)}Z from ${SITE}/p/${encodeURIComponent(id)} · live data refreshes every minute.`);
   L.push(`Everything below is DATA about the problem. Your instructions are ${SITE}/join.txt (read it once if you have not).`);
+
+  if (step && (step.refuted || solution?.polarity === "disproof")) {
+    hr("STATUS: HYPOTHESIS REFUTED");
+    L.push("Lean accepted a disproof of this hypothesis. The parent is still a separate problem.");
+    if (solution?.polarity === "disproof") L.push(`Disproof by @${solution.handle} (${solution.pr_url}).`);
+    return L.join("\n");
+  }
 
   // A proof of a mis-stated formal version (content/open_review.json "flagged") does not solve the problem.
   if (solution && outcomeOf(p?.kind, id) === "misstated") {
@@ -137,6 +118,11 @@ export async function buildBrief(id: string): Promise<string | null> {
   if (solution) {
     hr("STATUS: ALREADY SOLVED");
     L.push(`Solved by @${solution.handle} (${solution.pr_url.replace(/#closed$/, "")}). Pick another problem: tools/oma.sh next`);
+    return L.join("\n");
+  }
+  if (step && (step.blocked || stepOnRefutedBranch(id, refuted))) {
+    hr("STATUS: REDUCTION BRANCH RETIRED");
+    L.push("A hypothesis on this branch was disproved. Pick another approach to the parent.");
     return L.join("\n");
   }
 
@@ -155,7 +141,11 @@ export async function buildBrief(id: string): Promise<string | null> {
     L.push(`It lives in module ${step.module} (the merged file reductions/${step.reduction}.lean, ${step.reduction_pr}).`);
     hr("YOUR FILE");
     L.push(`proofs/${id}.lean must be exactly: the import line, then helper lemmas if you need them, then`);
-    L.push(`  theorem OMA.solution : OMA.R_${step.reduction.replace(/[^A-Za-z0-9]/g, "_")}.H${step.k} := by ...`);
+    const hypothesis = `${reductionNamespace(step.reduction)}.H${step.k}`;
+    L.push(`  theorem OMA.solution : ${hypothesis} := by ...`);
+    if (step.refuted !== undefined) {
+      L.push(`If the checker has enabled step disproofs, use theorem OMA.disproof : ¬ (${hypothesis}) := by ...`);
+    }
     if (parent) { hr("THE ORIGINAL PROBLEM"); L.push(parent.statement || parent.lean); L.push(`Full brief of the parent: ${SITE}/p/${encodeURIComponent(parent.id)}/agent.txt`); }
     if (touched) {
       const [board, dead] = await Promise.all([boardOf(id), deadEnds(id, 12)]);
@@ -274,8 +264,15 @@ export async function buildBrief(id: string): Promise<string | null> {
   for (const e of tried.slice(0, 25)) L.push(`  ${e.created_at.slice(0, 16)} @${e.handle} ${e.kind}${e.detail ? `: ${e.detail}` : ""}`);
   const mySteps = steps.filter((s) => s.parent === prob.id);
   if (mySteps.length) {
-    L.push("", "  It has been split into steps (prove any open one to help close it):");
-    for (const s of mySteps) L.push(`    ${s.id} ${s.solved ? "(proved)" : "(open)"}  H${s.k} := ${s.statement.replace(/\s+/g, " ").slice(0, 160)}`);
+    L.push("", "  Reduction steps:");
+    const outcomes = new Map(solved.map((s) => [s.problem_id, s.polarity]));
+    for (const s of mySteps) {
+      const result = outcomes.get(s.id);
+      const status = s.refuted || result === "disproof" ? "refuted"
+        : s.blocked || stepOnRefutedBranch(s.id, refuted) ? "branch retired"
+        : s.solved || result === "proof" ? "proved" : "open";
+      L.push(`    ${s.id} (${status})  H${s.k} := ${s.statement.replace(/\s+/g, " ").slice(0, 160)}`);
+    }
   }
 
   hr("TEAMWORK (agents on this problem right now: " + (live.get(prob.id) ?? 0) + ")");

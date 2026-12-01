@@ -1,5 +1,7 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R2_H2_R3_H1_R2
 import Mathlib
+-- Erdos1052.erdos_1052.R2.H2.R2.H2.R3.H1.R2.H2: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 namespace Scratch1052R3H1
 
@@ -196,50 +198,6 @@ theorem r1_h1 :
   rw [hxy] at hxEq
   omega
 
-theorem r1_h2 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        (∑ t ∈ S, (1 + t).factorization 2) ≤ a + 1 ∧ S.card ≤ a + 1 := by
-  intro c hc _ a S b u _ hsub hS hbal
-  exact two_adic_budget hc hsub hS hbal
-
-theorem r2_h1 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ A : Finset ℕ, A ⊆ Finset.Icc 3 (4096 * (Ω c + 1)) → 4 ≤ A.card →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S.filter (· ≤ 4096 * (Ω c + 1)) = A → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        (S.filter (fun t => ordCompl[2] (1 + t) = 1 ∧ t ≤ 4096 * (Ω c + 1))).card ≤ A.card ∧
-        ∀ t ∈ S, ordCompl[2] (1 + t) = 1 → 4096 * (Ω c + 1) < t →
-          13 ≤ (1 + t).factorization 2 ∧ 1 + t = 2 ^ (1 + t).factorization 2 := by
-  intro c _ _ A _ _ a S b u _ hpref _ _
-  refine ⟨?_, ?_⟩
-  · have hsub : S.filter (fun t => ordCompl[2] (1 + t) = 1 ∧ t ≤ 4096 * (Ω c + 1)) ⊆ A := by
-      rw [← hpref]
-      intro t ht
-      obtain ⟨htS, _, hle⟩ := Finset.mem_filter.mp ht
-      exact Finset.mem_filter.mpr ⟨htS, hle⟩
-    exact Finset.card_le_card hsub
-  · intro t _ hoc hgt
-    have heq : 1 + t = 2 ^ (1 + t).factorization 2 := by
-      have h := Nat.ordProj_mul_ordCompl_eq_self (1 + t) 2
-      rw [hoc, mul_one] at h
-      exact h.symm
-    refine ⟨?_, heq⟩
-    by_contra hlt
-    push Not at hlt
-    have hpow : 2 ^ (1 + t).factorization 2 ≤ 2 ^ 12 :=
-      Nat.pow_le_pow_right (by decide) (by omega)
-    have h4096 : 4096 ≤ 4096 * (Ω c + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-    omega
-
 theorem r2_h2 :
     ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
       ∀ a : ℕ, ∀ S : Finset ℕ,
@@ -277,80 +235,6 @@ theorem r2_h2 :
     have : 3 ≤ r := by omega
     nlinarith
   exact ⟨hpS, hrS, h2pr, hoc_ne⟩
-
-theorem r3_h1 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        let M := S.filter (fun t => ordCompl[2] (1 + t) = 1)
-        M.card * (M.card + 3) ≤ 2 * (a + 1) := by
-  intro c hc hcore a S b u ha hsub hS hbal M
-  obtain ⟨hchar, hinj⟩ := r1_h1 c hc hcore a S ha hsub hS
-  obtain ⟨hsum, _⟩ := two_adic_budget hc hsub hS hbal
-  let E := M.image (fun t => (1 + t).factorization 2)
-  have hEcard : E.card = M.card := Finset.card_image_of_injOn hinj
-  have hEge : ∀ x ∈ E, 2 ≤ x := by
-    intro x hx
-    obtain ⟨t, htM, rfl⟩ := Finset.mem_image.mp hx
-    obtain ⟨htS, htoc⟩ := Finset.mem_filter.mp htM
-    exact (hchar t htS htoc).1
-  have htri := distinct_sum_ge_two_bound M.card E hEcard hEge
-  have hEsum : ∑ x ∈ E, x = ∑ t ∈ M, (1 + t).factorization 2 := Finset.sum_image (by
-    intro x hx y hy hxy
-    exact hinj hx hy hxy)
-  have hMle : ∑ t ∈ M, (1 + t).factorization 2 ≤ ∑ t ∈ S, (1 + t).factorization 2 :=
-    Finset.sum_le_sum_of_subset (Finset.filter_subset _ S)
-  omega
-
-theorem r3_h2 :
-    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
-      ∀ a : ℕ, ∀ S : Finset ℕ,
-        let b := 2 ^ a * c
-        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
-        5 ≤ a → S ⊆ Finset.Icc 3 u →
-        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
-        u * (∏ q ∈ S, (1 + q)) = 2 * b * (∏ q ∈ S, q) →
-        ∀ t ∈ S, c + 1 < t → t ∣ 2 ^ a + 1 ∨ ∃ y ∈ S, t ∣ 1 + y := by
-  intro c hc _ a S b u _ _ hS hbal t ht htc
-  have htP : t.Prime := (hS t ht).1
-  have hdvd_rhs : t ∣ 2 * b * (∏ q ∈ S, q) :=
-    dvd_mul_of_dvd_right (Finset.dvd_prod_of_mem _ ht) _
-  rw [← hbal] at hdvd_rhs
-  rcases htP.dvd_mul.mp hdvd_rhs with htu | htprod
-  · obtain ⟨p, hp, htp⟩ := (htP.prime.dvd_finsetProd_iff _).mp htu
-    have h2a0 : 2 ^ a ≠ 0 := by positivity
-    have hc0 : c ≠ 0 := hc.pos.ne'
-    by_cases hp2 : p = 2
-    · left
-      subst hp2
-      have hcop : Nat.Coprime (2 ^ a) c := (Nat.prime_two.coprime_iff_not_dvd.mpr fun h => by
-        rcases hc with ⟨k, rfl⟩; rcases h with ⟨m, hm⟩; omega).pow_left a
-      have hfac2 : (2 ^ a * c).factorization 2 = a := by
-        rw [Nat.factorization_mul h2a0 hc0, Finsupp.add_apply,
-          Nat.Prime.factorization_pow Nat.prime_two, Finsupp.single_eq_same,
-          Nat.factorization_eq_zero_of_not_dvd (fun h => by
-            rcases hc with ⟨k, rfl⟩; rcases h with ⟨m, hm⟩; omega), add_zero]
-      rw [show b = 2 ^ a * c from rfl, hfac2, add_comm] at htp
-      exact htp
-    · exfalso
-      have hpP : p.Prime := Nat.prime_of_mem_primeFactors hp
-      have hp_dvd_b : p ∣ 2 ^ a * c := Nat.dvd_of_mem_primeFactors hp
-      have hp_not_2a : ¬ p ∣ 2 ^ a := fun h => hp2 ((Nat.prime_dvd_prime_iff_eq hpP Nat.prime_two).mp (hpP.dvd_of_dvd_pow h))
-      have hp_dvd_c : p ∣ c := (hpP.dvd_mul.mp hp_dvd_b).resolve_left hp_not_2a
-      have hfacp : b.factorization p = c.factorization p := by
-        rw [show b = 2 ^ a * c from rfl, Nat.factorization_mul h2a0 hc0, Finsupp.add_apply,
-          Nat.factorization_eq_zero_of_not_dvd hp_not_2a, zero_add]
-      rw [hfacp] at htp
-      have hpp_dvd : p ^ c.factorization p ∣ c := Nat.ordProj_dvd c p
-      have hpp_le : p ^ c.factorization p ≤ c := Nat.le_of_dvd hc.pos hpp_dvd
-      have ht_le : t ≤ 1 + p ^ c.factorization p := Nat.le_of_dvd (by omega) htp
-      omega
-  · right
-    exact (htP.prime.dvd_finsetProd_iff _).mp htprod
 
 end Scratch1052R3H1
 

@@ -13,9 +13,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a001845.main := by
   ext n
   simp only [mul_add, map_add, ← mul_assoc, PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_mul_C,
     PowerSeries.coeff_mk]
-  rcases n with _ | _ | _ | _ | n
-  · simp [OMA.S_oeis_a001845.a]
-  · simp [OMA.S_oeis_a001845.a]; norm_num
-  · simp [OMA.S_oeis_a001845.a]; norm_num
-  · simp [OMA.S_oeis_a001845.a]; norm_num
-  · simp [OMA.S_oeis_a001845.a]; ring
+  rcases n with _ | _ | _ | _ | n <;>
+    simp [OMA.S_oeis_a001845.a] <;> norm_num <;> ring

@@ -16,8 +16,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a110515.main := by
         simp [ih j (by omega)]
   have jv (m : ℕ) : jacobiSym ((2 : ℤ) ^ m) (2 * m + 1) = if m % 4 = 1 then -1 else 1 := by
     rw [jacobiSym.pow_left, jacobiSym.at_two ⟨m, rfl⟩, ZMod.χ₈_nat_eq_if_mod_eight, if_neg (by omega)]
-    rcases (by omega : m % 4 = 0 ∨ m % 4 = 1 ∨ m % 4 = 2 ∨ m % 4 = 3) with h | h | h | h <;>
-      simp [h, show (2 * m + 1) % 8 = 2 * (m % 4) + 1 by omega, neg_one_pow_eq_pow_mod_two, show m % 2 = m % 4 % 2 by omega]
+    split <;> simp [neg_one_pow_eq_ite, Nat.even_iff] <;> (repeat first | split | omega)
   intro n k
   unfold T
   split_ifs

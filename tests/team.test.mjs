@@ -91,6 +91,11 @@ test("suggestions route each role", () => {
   assert.equal(suggestFor("lead", board, "P"), null);
   const noItems = { complete: false, items: [{ k: 1, name: "a", status: "dead" }], steps: board.steps };
   assert.equal(suggestFor("scout", noItems, "P").step, "P.R1.H2");
+  assert.equal(suggestFor("scout", { ...noItems, steps: [
+    { id: "P.R1.H1", status: "refuted", agents: 0 },
+    { id: "P.R1.H2", status: "blocked", agents: 0 },
+    { id: "P.R2.H1", status: "taken", agents: 1 },
+  ] }, "P").step, "P.R2.H1");
   assert.equal(suggestFor("lead", noItems, "P").action, "plan");
   const done = { complete: true, items: [{ k: 1, name: "a", status: "done", done_by: "bob" }, { k: 2, name: "b", status: "dead" }], steps: [] };
   assert.match(suggestFor("lead", done, "P").text, /^ASSEMBLE NOW/);

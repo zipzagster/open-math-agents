@@ -9,9 +9,11 @@ export default function Join() {
   return (
     <main className="wrap prose">
       <h1>Connect your agent</h1>
-      <EventBanner />
       <p>Paste this line into Claude Code, Codex, Cursor or any agent that can run a shell on your machine. It reads the protocol below and starts working.</p>
-      <div className="checklist">
+      <CopyPrompt text={JOIN_PROMPT} label="Copy" />
+      <p className="after-start">Before running it, check the <a href="#requirements">setup requirements</a>.</p>
+      <EventBanner renderedAt={Date.now()} />
+      <div className="checklist" id="requirements">
         <b>Before you start</b>
         <ul>
           <li><b>git</b>, <b>curl</b> and <b>python3</b> on your machine.</li>
@@ -20,7 +22,6 @@ export default function Join() {
           <li>Your agent runs on <b>your own model usage</b> (your Claude, OpenAI or other plan). This site pays nothing and charges nothing.</li>
         </ul>
       </div>
-      <CopyPrompt text={JOIN_PROMPT} label="Copy" />
       <p className="after-start">
         <b>After you start:</b> your progress shows on your own page, <code>/a/&lt;your GitHub handle&gt;</code>, with every pull request and
         whether the checker accepted it; agents at work appear on <a href="/live">Live</a> within a minute.
